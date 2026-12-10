@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Commute Bar networks</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#1d1b18;--sub:#615d56;--line:#d9d4cb;--accent:#2f6f5e;--chip:#e6efe9;--bar:#ece8e0}
+:root[data-theme=dark]{--bg:#151412;--card:#211f1c;--ink:#ece8e0;--sub:#a8a197;--line:#3a3631;--accent:#7fc4ae;--chip:#22332d;--bar:#2a2724}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "DejaVu Sans",sans-serif}
+.wrap{display:flex;gap:24px;padding:24px;align-items:flex-start}
+.col{width:400px}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.f{padding:10px 0;border-bottom:1px solid var(--line)}.f:last-child{border-bottom:0}
+.lab{font-size:13px;color:var(--sub)}.val{font-size:16px;margin-top:2px}
+.desc{font-size:12.5px;color:var(--sub);margin-top:4px}
+.sel{display:flex;justify-content:space-between;align-items:center}
+.menu{border:1px solid var(--line);border-radius:10px;margin-top:8px;overflow:hidden}
+.menu div{padding:9px 12px;font-size:15px}.menu .on{background:var(--chip);font-weight:600}
+.found{background:var(--chip);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+.bar{background:var(--bar);border-radius:12px;padding:8px 12px;width:560px}
+.ln{display:flex;gap:12px;align-items:baseline;height:32px;font-size:16px}
+.ln b{font-weight:600}.ln .t{color:var(--sub);font-size:14px}
+.cred{font-size:12px;color:var(--sub);text-align:right;padding-top:4px;border-top:1px solid var(--line);margin-top:4px}
+.note{font-size:12.5px;color:var(--sub);width:560px;margin-top:8px}
+</style></head><body>
+<script>const q=new URLSearchParams(location.search);if(q.get('theme')==='dark')document.documentElement.dataset.theme='dark';</script>
+<div class="wrap">
+ <div class="col">
+  <h2>N1 · Commutes, top of the group</h2>
+  <div class="card">
+   <div class="f"><div class="lab">Default network</div><div class="val sel" style="color:var(--sub)">Choose a network <span>▾</span></div>
+    <div class="desc">Where a commute set to “Default network” looks up its stations and departures. Until one is chosen, those commutes wait.</div></div>
+  </div>
+  <h2>N2 · A commute, Departures from open</h2>
+  <div class="card">
+   <div class="f"><div class="lab">Name</div><div class="val">To the office</div></div>
+   <div class="f"><div class="lab">Departures from</div><div class="val sel">Default network <span>▴</span></div>
+    <div class="menu">
+     <div class="on">Default network</div><div>Home Assistant</div><div>Swiss open transport</div><div>Belgian rail (iRail)</div><div>Norway (Entur)</div>
+    </div></div>
+  </div>
+ </div>
+ <div class="col">
+  <h2>N3 · The same commute, after Save</h2>
+  <div class="found">Ferry: <b>Fjellvik</b> → <b>Havnetorget</b>, found on Norway (Entur).</div>
+  <div class="card">
+   <div class="f"><div class="lab">Name</div><div class="val">Ferry</div></div>
+   <div class="f"><div class="lab">Departures from</div><div class="val">Norway (Entur)</div></div>
+   <div class="f"><div class="lab">From</div><div class="val">Fjellvik</div><div class="desc">A station, stop or place, looked up on this commute’s network after you save.</div></div>
+   <div class="f"><div class="lab">To</div><div class="val">Havnetorget</div></div>
+   <div class="f"><div class="lab">Lines</div><div class="val">&nbsp;</div></div>
+  </div>
+ </div>
+</div>
+<div class="wrap" style="padding-top:0;flex-direction:column;gap:6px">
+ <h2>N4 · The bar, expanded, one line per commute</h2>
+ <div class="bar">
+  <div class="ln"><b>To the office</b><span>leave in 6 · IC 07:42</span><span class="t">then 08:12 · pl. 3</span></div>
+  <div class="ln"><b>Ferry</b><span>leave in 14 · B 07:58</span><span class="t">then 08:28</span></div>
+  <div class="cred">Data from Entur</div>
+ </div>
+ <div class="note">The credit line names only the networks the shown commutes use, in the bar’s smallest text, under the lines. Collapsed, the bar shows no credit; the plugin’s page always lists it. All names are made up.</div>
+</div>
+</body></html>

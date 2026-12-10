@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="56" fill="#1d3557"/>
+  <!-- The bar across the top of a screen -->
+  <rect x="28" y="36" width="200" height="44" rx="14" fill="#f1f4f8"/>
+  <circle cx="54" cy="58" r="9" fill="#2b5ea7"/>
+  <rect x="74" y="52" width="70" height="12" rx="6" fill="#2b5ea7"/>
+  <rect x="156" y="52" width="48" height="12" rx="6" fill="#e07a2f"/>
+  <!-- A train, seen from the front -->
+  <rect x="78" y="104" width="100" height="100" rx="26" fill="none" stroke="#f1f4f8" stroke-width="12"/>
+  <line x1="84" y1="152" x2="172" y2="152" stroke="#f1f4f8" stroke-width="12"/>
+  <circle cx="104" cy="178" r="8" fill="#f1f4f8"/>
+  <circle cx="152" cy="178" r="8" fill="#f1f4f8"/>
+  <line x1="98" y1="206" x2="82" y2="228" stroke="#f1f4f8" stroke-width="12" stroke-linecap="round"/>
+  <line x1="158" y1="206" x2="174" y2="228" stroke="#f1f4f8" stroke-width="12" stroke-linecap="round"/>
+</svg>

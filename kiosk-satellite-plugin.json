@@ -1,0 +1,316 @@
+{
+  "schemaVersion": 1,
+  "id": "commute-bar",
+  "name": "Commute Bar",
+  "version": "0.2.0",
+  "apiVersion": 1,
+  "minAndroidSdk": 24,
+  "minAppVersion": "2026.10.42",
+  "entryClass": "org.missing_foss.commutebar.CommuteBarPlugin",
+  "description": "A slim bar at the top of the kiosk for the household's regular trips: the next train or bus you can still catch, and when to leave for it. From Home Assistant's Swiss public transport integration, the Swiss open transport API, Belgian rail through iRail or Norway through Entur. Norwegian data from Entur, under the Norwegian Licence for Open Government Data (NLOD) 2.0.",
+  "author": "missing-foss",
+  "license": "Apache-2.0",
+  "capabilities": [
+    "overlay",
+    "host.read",
+    "ha",
+    "entities"
+  ],
+  "icon": "icon.png",
+  "commands": [
+    {
+      "id": "show",
+      "title": "Show the commute bar"
+    },
+    {
+      "id": "hide",
+      "title": "Hide the commute bar until its next window"
+    },
+    {
+      "id": "refresh",
+      "title": "Refresh the departures"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "leaveNow",
+      "title": "Time to leave"
+    }
+  ],
+  "settings": [
+    {
+      "key": "defaultNetwork",
+      "type": "select",
+      "title": "Default network",
+      "default": "Choose a network",
+      "options": [
+        "Choose a network",
+        "Swiss open transport",
+        "Belgian rail (iRail)",
+        "Norway (Entur)"
+      ],
+      "group": "Commutes",
+      "description": "Where a commute set to “Default network” looks up its stations and departures. Until one is chosen, those commutes wait."
+    },
+    {
+      "key": "commutes",
+      "type": "list",
+      "title": "Commutes",
+      "addTitle": "Add a commute",
+      "maxItems": 3,
+      "duplicate": true,
+      "default": [],
+      "row": {
+        "title": "name",
+        "subtitle": [
+          "haConnection",
+          "from",
+          "window"
+        ],
+        "icon": "icon"
+      },
+      "group": "Commutes",
+      "description": "Up to three regular trips. Each shows on the bar only on its days, inside its window.",
+      "fields": [
+        {
+          "key": "name",
+          "type": "string",
+          "title": "Name",
+          "required": true,
+          "default": ""
+        },
+        {
+          "key": "icon",
+          "type": "icon",
+          "title": "Icon",
+          "default": "mdi:train"
+        },
+        {
+          "key": "source",
+          "type": "select",
+          "title": "Departures from",
+          "default": "Default network",
+          "options": [
+            "Default network",
+            "Home Assistant",
+            "Swiss open transport",
+            "Belgian rail (iRail)",
+            "Norway (Entur)"
+          ],
+          "description": "Default network follows the choice at the top of this page. Home Assistant reads its Swiss public transport integration; a network is asked directly, without Home Assistant."
+        },
+        {
+          "key": "haConnection",
+          "type": "entity",
+          "title": "Connection",
+          "required": true,
+          "default": "",
+          "includeHidden": true,
+          "description": "The Departure sensor of a connection set up in Home Assistant's Swiss public transport integration. The picker lists every entity: type departure to find it.",
+          "visibleWhen": {
+            "key": "source",
+            "equals": "Home Assistant"
+          }
+        },
+        {
+          "key": "from",
+          "type": "string",
+          "title": "From",
+          "default": "",
+          "required": true,
+          "description": "A station, stop or place, such as Bern or Gent-Sint-Pieters. After you save, the top of this page shows the station it found, and on which network.",
+          "visibleWhen": {
+            "key": "source",
+            "notEquals": "Home Assistant"
+          }
+        },
+        {
+          "key": "to",
+          "type": "string",
+          "title": "To",
+          "default": "",
+          "required": true,
+          "description": "A station, stop or place, such as Zürich HB.",
+          "visibleWhen": {
+            "key": "source",
+            "notEquals": "Home Assistant"
+          }
+        },
+        {
+          "key": "lines",
+          "type": "string",
+          "title": "Lines",
+          "default": "",
+          "description": "Optional: only journeys on these lines, in this order, such as 15, 25 or IC 1. Leave empty for every journey. For another route between the same stops, add a second commute.",
+          "visibleWhen": {
+            "key": "source",
+            "notEquals": "Home Assistant"
+          }
+        },
+        {
+          "key": "arrival",
+          "type": "boolean",
+          "title": "Show arrival time",
+          "default": false,
+          "description": "Shows when the journey reaches To, with ~ before a live estimate and none before a planned time. Screens narrower than 570 dp have no room for it, such as 960×480 at twice normal density, and it is dropped. In French and German that is 630 dp, and in Italian 590 dp.",
+          "visibleWhen": {
+            "key": "source",
+            "notEquals": "Home Assistant"
+          }
+        },
+        {
+          "key": "walk",
+          "type": "number",
+          "title": "Walk to the stop",
+          "default": 5,
+          "min": 0,
+          "max": 60,
+          "step": 1,
+          "unit": "min",
+          "input": "field",
+          "description": "Departures you can no longer reach on foot are skipped."
+        },
+        {
+          "key": "buffer",
+          "type": "number",
+          "title": "Buffer",
+          "default": 2,
+          "min": 0,
+          "max": 15,
+          "step": 1,
+          "unit": "min",
+          "input": "field",
+          "description": "Spare minutes on top of the walk. \"Leave now\" shows once the buffer is being used."
+        },
+        {
+          "key": "days",
+          "type": "select",
+          "title": "Days",
+          "default": "Every day",
+          "options": [
+            "Every day",
+            "Mon–Fri",
+            "Mon–Sat",
+            "Sat–Sun",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday"
+          ]
+        },
+        {
+          "key": "window",
+          "type": "string",
+          "title": "Window",
+          "required": true,
+          "default": "06:45-08:15",
+          "description": "From and to, as HH:MM-HH:MM. It may cross midnight, such as 22:30-00:30."
+        },
+        {
+          "key": "condition",
+          "type": "entity",
+          "title": "Only when",
+          "default": "",
+          "includeHidden": true,
+          "description": "Optional: an entity, such as a workday sensor, that must be in the state below for this commute to show."
+        },
+        {
+          "key": "conditionState",
+          "type": "string",
+          "title": "Is in state",
+          "default": "on",
+          "visibleWhen": {
+            "key": "condition",
+            "notEmpty": true
+          }
+        },
+        {
+          "key": "minutes",
+          "type": "number",
+          "title": "Leave hint from",
+          "default": 15,
+          "min": 1,
+          "max": 30,
+          "step": 1,
+          "unit": "min",
+          "input": "field",
+          "description": "\"Leave in N\" shows from this many minutes before you need to leave."
+        },
+        {
+          "key": "tap",
+          "type": "action",
+          "title": "Tap action",
+          "default": {},
+          "description": "What a tap on this commute's line does, such as a timetable view or a script."
+        }
+      ]
+    },
+    {
+      "key": "layout",
+      "type": "select",
+      "title": "Layout",
+      "default": "One line per commute",
+      "options": [
+        "One line per commute",
+        "One rotating line"
+      ],
+      "group": "Bar",
+      "description": "The rotating line shows each commute for 8 seconds, the most urgent one twice as long."
+    },
+    {
+      "key": "edge",
+      "type": "select",
+      "title": "Edge",
+      "default": "Top",
+      "options": [
+        "Top",
+        "Bottom"
+      ],
+      "group": "Bar",
+      "description": "Bottom keeps the bar clear of another plugin's bar at the top."
+    },
+    {
+      "key": "barForm",
+      "type": "select",
+      "title": "The bar's form",
+      "default": "Expand when someone is there",
+      "options": [
+        "Always expanded",
+        "Small tab until tapped",
+        "Expand when someone is there"
+      ],
+      "group": "Bar",
+      "description": "During a window, the bar stays expanded, or waits as a small tab in the corner until it's tapped, or until the kiosk sees someone too. A tab goes back a minute after."
+    },
+    {
+      "key": "presence",
+      "type": "boolean",
+      "title": "Expand when someone is there (older setting)",
+      "default": true,
+      "group": "Bar",
+      "visibleWhen": {
+        "key": "barForm",
+        "equals": "Never shown"
+      }
+    },
+    {
+      "key": "overScreensaver",
+      "type": "boolean",
+      "title": "Over the screensaver",
+      "default": false,
+      "group": "Bar",
+      "description": "Keeps the bar visible over the screensaver during a window."
+    }
+  ],
+  "groups": [
+    {
+      "title": "Commutes"
+    },
+    {
+      "title": "Bar"
+    }
+  ]
+}
