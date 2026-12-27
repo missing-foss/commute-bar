@@ -54,10 +54,8 @@ jobs:
           fi
           echo "NOTES_FILE=$notes" >> "$GITHUB_ENV"
           cat "$notes"
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
-        with:
-          distribution: temurin
-          java-version: '21'
+      - name: The pinned JDK
+        run: bash tools/jdk.sh
       # The runner image's own Android SDK, so no action beyond GitHub's.
       - name: Install Android build tools
         run: |

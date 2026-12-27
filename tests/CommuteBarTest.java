@@ -400,6 +400,14 @@ public final class CommuteBarTest {
         assert Boolean.TRUE.equals(host.leaving) && host.triggers == 1 : "screen off and hidden, leave_now still turns on: " + host.leaving;
     }
 
+    static Map<String, Object> view(String view, String dialog) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("mode", "classic");
+        payload.put("view", view);
+        payload.put("dialog", dialog);
+        return payload;
+    }
+
     public static void main(String[] args) throws Exception {
         Clock clock = new Clock();
         clock.now = LogicTest.at(2, 6, 0);
@@ -521,6 +529,29 @@ public final class CommuteBarTest {
         calendar.put("view", "calendar");
         plugin.onEvent("ks.navigation.view", calendar);
         assert host.shown.containsKey("bar") && host.shown.get("bar").height() == 40 : "back once the camera view closes";
+
+        // A native dashboard's popup, more info dialog or question: the same, until it closes.
+        for (String kind : new String[] {"popup", "more_info", "confirmation"}) {
+            plugin.onEvent("ks.navigation.view", view("dashboard", kind));
+            assert host.shown.isEmpty() : "hidden under " + kind;
+            assert Arrays.equals(host.insets, new int[] {0, 0, 0, 40}) : "the dashboard doesn't jump: " + Arrays.toString(host.insets);
+            clock.now += 1_000L;
+            plugin.tick();
+            assert host.shown.isEmpty() : "stays hidden while it is open: " + kind;
+            plugin.onEvent("ks.navigation.view", view("dashboard", null));
+            assert host.shown.containsKey("bar") : "back once it closes: " + kind;
+        }
+        // A camera view opened from a popup, and closed again onto it: hidden throughout.
+        plugin.onEvent("ks.navigation.view", view("dashboard", "popup"));
+        plugin.onEvent("ks.navigation.view", view("camera", null));
+        assert host.shown.isEmpty() : "the camera view over the popup";
+        plugin.onEvent("ks.navigation.view", view("camera", "popup"));
+        assert host.shown.isEmpty() : "both at once";
+        plugin.onEvent("ks.navigation.view", view("dashboard", "popup"));
+        assert host.shown.isEmpty() : "the popup again";
+        // An app before 2026.12.8 has no dialog field: nothing is open.
+        plugin.onEvent("ks.navigation.view", calendar);
+        assert host.shown.containsKey("bar") : "no dialog field is no dialog";
         plugin.configure(settings("barForm", "Expand when someone is there", "edge", "Bottom"));
         clock.now += 61_000L;
         plugin.tick();

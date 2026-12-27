@@ -1,6 +1,6 @@
 # Networks beyond Switzerland: proposal
 
-The release after 0.1.0 adds **Belgian rail through iRail**, then **Norway through Entur**. Transitous comes later, once its API is declared stable. **Built so far:** all of it: the settings (N1, N2), the station lookup (N3), iRail, Entur and the credit line (N4).
+The release after 0.1.0 adds **Belgian rail through iRail**, then **Norway through Entur**. Transitous comes later: its own proposal is [`transitous.md`](transitous.md). **Built so far:** all of it: the settings (N1, N2), the station lookup (N3), iRail, Entur and the credit line (N4).
 
 Mock: [`mock/networks.html`](mock/networks.html), rendered as `mock/networks-light.png` and `mock/networks-dark.png`. All the names in it are made up.
 

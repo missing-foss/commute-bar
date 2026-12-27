@@ -55,6 +55,8 @@ public final class CommuteBarPlugin implements KioskPlugin {
     private boolean screenOn = true;
     /** A camera view is on screen (navigation.view): the bar steps aside. */
     private boolean cameraView;
+    /** A native dashboard's popup, more info dialog or question is open (navigation.view): the same. */
+    private boolean dialog;
     private long expandedUntil;
     /** What the overlay was last shown with, so it is replaced only when its spec changes. */
     private String shownSpec = "";
@@ -170,6 +172,8 @@ public final class CommuteBarPlugin implements KioskPlugin {
             case "ks.navigation.view":
                 // A camera view wants the whole screen: the bar steps aside until it closes.
                 cameraView = "camera".equals(payload.get("view"));
+                // The bar's layer draws over a native dashboard's popups. An app before 2026.12.8 leaves this out.
+                dialog = payload.get("dialog") != null;
                 break;
             default:
                 // HaSource redraws when one of its entities changes.
@@ -242,8 +246,8 @@ public final class CommuteBarPlugin implements KioskPlugin {
             if (!c.haConnection.isEmpty()) ha.maybeFetch(c, frame.mode == Frame.Mode.EXPANDED, now);
             else if (c.direct()) direct.poll(c, now);
         }
-        // Over a camera view the bar is hidden but its insets stay: the dashboard under the view doesn't move.
-        boolean drawn = frame.mode != Frame.Mode.HIDDEN && !cameraView;
+        // Over a camera view or a popup the bar is hidden but its insets stay: the dashboard under it doesn't move.
+        boolean drawn = frame.mode != Frame.Mode.HIDDEN && !cameraView && !dialog;
         String spec = !drawn ? "hidden" : frame.mode + "/" + frame.depth + "/" + options.bottom + "/" + options.overScreensaver;
         try {
             if (!spec.equals(shownSpec)) {

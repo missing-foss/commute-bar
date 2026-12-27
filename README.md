@@ -129,8 +129,9 @@ Under **Plugin Manager → Commute Bar**:
 
 **Where the bar shows.** On Kiosk Satellite 2026.11.14 and newer, the bar stays on screen over the
 calendar, the Music Library, alarms and the other pages, not only over the dashboard. It steps aside
-while a camera view is open, and comes back when the view closes. On older releases it shows over the
-dashboard alone, as before.
+while a camera view is open, and comes back when the view closes. On 2026.12.8 and newer it does the
+same for a native dashboard's popups and more info dialogs. On releases before 2026.11.14 it shows
+over the dashboard alone, as before.
 
 ## Requirements
 

@@ -2,6 +2,11 @@
 
 Each version's section is what its release says in Kiosk Satellite's plugin update screen.
 
+## 0.2.1
+
+- **It steps aside for a native dashboard's popups**, more info dialogs and questions, and comes back
+  when they close, on Kiosk Satellite 2026.12.8 and newer. It used to draw over them.
+
 ## 0.2.0
 
 - **Belgian rail through iRail**: a commute's **Departures from** can now be Belgian rail. Station
