@@ -2,6 +2,12 @@
 
 Each version's section is what its release says in Kiosk Satellite's plugin update screen.
 
+## 0.3.1
+
+- **The README says how to install the plugin**, with a button that opens it in Kiosk Satellite, and
+  **where data goes**: which service each commute asks, what a request contains, and when.
+- Nothing changes in the bar or the card.
+
 ## 0.3.0
 
 - **Commute**, a card for native dashboards: when to leave for the next train or bus, in a place of its

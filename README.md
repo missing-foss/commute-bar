@@ -6,7 +6,7 @@
 
 A plugin for [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite): a slim bar at the top of the kiosk that shows, for the household's regular trips, the next train or bus you can still catch and when to leave for it. It shows up in the time windows you choose, and when someone is in front of the kiosk. The same commutes can sit on a native dashboard as [a card](#the-dashboard-card).
 
-Data comes from Home Assistant (the Swiss public transport integration) or directly from a network: the Swiss open transport API (transport.opendata.ch) Belgian rail through iRail (api.irail.be), or Norway through Entur (api.entur.io).
+Data comes from Home Assistant (the Swiss public transport integration) or directly from a network: the Swiss open transport API (transport.opendata.ch), Belgian rail through iRail (api.irail.be), or Norway through Entur (api.entur.io).
 
 The design is in `docs/`.
 
@@ -23,6 +23,22 @@ The leave hint plans with a delay one minute shorter than reported, since a dela
 The bar follows the device's language in French, German and Italian, with English for any other, and changes at the next redraw. So do the status tile and the `next_` sensors' text. The `leave_now` sensor and the trigger don't depend on the wording. The settings and the status on the plugin's page stay in English: Kiosk Satellite 2026.10.45 has no way to translate a plugin's manifest.
 
 The bar shows only on a commute's days, inside its window. **The bar's form** chooses how it waits. **Expand when someone is there**, the default, is a small tab in the corner that expands when the kiosk sees someone or the tab is tapped, and goes back to the tab a minute after. **Small tab until tapped** expands only on a tap, and **Always expanded** stays expanded through the window. The older on and off switch carries over: on becomes the default and off becomes **Always expanded**. While expanded, it keeps the dashboard clear of itself; the tab doesn't.
+
+## Installation
+
+### Community Plugins (Recommended)
+
+This button opens Commute Bar in your Kiosk Satellite, where you review it and choose **Trust and install**.
+
+[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=missing-foss/commute-bar)
+
+If it is listed in [Community Plugins](https://kiosksatellite.com/plugins/), you can also search for `Commute Bar` in **Settings > Plugin Manager > Browse plugins** in Kiosk Satellite.
+
+### Manual
+
+1. Open **Settings > Plugin Manager** in Kiosk Satellite and turn on **Enable Plugins**.
+2. Choose **Add plugin**, paste `https://github.com/missing-foss/commute-bar` and choose **Preview**.
+3. Review the plugin and choose **Trust and install**.
 
 ## Home Assistant
 
@@ -158,6 +174,24 @@ that relies on them needs the bar on. If a card comes on screen while it is alre
 ## Requirements
 
 Kiosk Satellite 2026.12.8 or newer, on Android 7.0 or newer, on a device with a screen.
+
+## Where data goes
+
+Commute Bar asks only the service each commute is set to. Nothing is sent to us: the plugin itself has no account, no statistics and no crash reports, and your commutes stay in its settings on the kiosk.
+
+| Departures from | Where requests go | What they contain |
+|---|---|---|
+| Swiss open transport API | `transport.opendata.ch` | the From and To names as you typed them, to find the stations; then the two stations and the day and time to leave from |
+| Belgian rail (iRail) | `api.irail.be` | nothing you typed: the plugin downloads the station list and finds the names itself; then the two stations and the day and time |
+| Norway (Entur) | `api.entur.io` | the From and To names as you typed them, to find the stops; then the two stops and the day and time |
+| Home Assistant | your own Home Assistant | which connection to read and how many departures to ask for (six), and the entity in *Only when*, whatever the source |
+
+- **The time in a request** is now plus your walk to the stop. A commute's name, window, lines, buffer and tap action are never in a request.
+- **As with any website,** the service sees your network's IP address. Each request to a network also names the plugin and its source repository, not your kiosk.
+- **When:** the names are looked up when the plugin starts and when you save a new one, and again if a lookup got no answer. Departures are asked for only on a commute's days, inside its window, while its *Only when* holds, with the screen on, and while the bar isn't **Off** or a card is on screen. For each commute that is at most once a minute from a network, and at most every two minutes from Home Assistant, or one minute after you use **Refresh**.
+- **With Home Assistant,** the plugin sends nothing to a transport service itself. Home Assistant's integration asks the Swiss open transport API, on its own schedule and when the plugin asks it for departures.
+- **What Home Assistant gets:** with ESPHome on in Kiosk Satellite, each commute's name and line, and whether it is time to leave. The status tile is for Remote Admin.
+- **What it reads on the kiosk:** whether the screen is on, the network is up, someone is in front of it, a camera view or a popup is open, and how many of its cards are on screen. It uses these to decide what to show and when to ask, and none of it is in a request.
 
 ## Develop
 
