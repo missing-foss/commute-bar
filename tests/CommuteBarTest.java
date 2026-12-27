@@ -59,6 +59,19 @@ public final class CommuteBarTest {
             assert key.equals("commute_bar") && title.equals("Commute Bar") && text.length() <= 80;
             tile = level + "|" + text; published.add("tile " + tile);
         }
+        // The dashboard card: what was published, and how many show.
+        final List<Map<String, Object>> cards = new ArrayList<>();
+        boolean tooOften;
+        int cardsShown;
+        @Override public void publishCardData(String key, Map<String, Object> value) {
+            assert key.equals(Card.DATA);
+            if (tooOften) throw new IllegalStateException("Too many card data changes");
+            cards.add(value);
+        }
+        @Override public void executeCommand(String command, Map<String, Object> arguments, CommandCallback callback) {
+            assert command.equals("getCardState") : command;
+            callback.onResult(true, payload("shown", cardsShown), null);
+        }
         public void showWindow(String title, String message, String buttonLabel) { throw new AssertionError("no window"); }
         public void hideWindow() {}
         public void log(String message) {}
@@ -73,7 +86,8 @@ public final class CommuteBarTest {
             ha.haCall(message, callback);
         }
         @Override public void executeCommand(String command, Map<String, Object> arguments, CommandCallback callback) {
-            ha.executeCommand(command, arguments, callback);
+            if (command.equals("getCardState")) super.executeCommand(command, arguments, callback);
+            else ha.executeCommand(command, arguments, callback);
         }
     }
 
@@ -368,7 +382,7 @@ public final class CommuteBarTest {
         Map<String, Object> longRow = LogicTest.row(name.toString(), "Every day", "06:00-09:00", 5, 2, 15);
         Commute longOne = Commute.parse(Arrays.asList(longRow), new ArrayList<String>()).get(0);
         Line stale = Line.of(longOne, new Snapshot(Arrays.asList(new Departure(now + 30 * 60_000L, null, null, "", "")), now - 10 * 60_000L, true), now, LogicTest.ZONE);
-        String text = Outputs.tile(Arrays.asList(longOne), Arrays.asList(stale))[1];
+        String text = Outputs.tile(Arrays.asList(longOne), Arrays.asList(stale), false)[1];
         assert text.length() == 80 && text.endsWith("…") && text.startsWith("Commute 0") : text.length() + " " + text;
     }
 
@@ -416,8 +430,8 @@ public final class CommuteBarTest {
         plugin.start(host, settings());
 
         // It listens for the screen and for someone in front of the kiosk.
-        // And for which page or view is on screen, to step aside for a camera view.
-        assert host.subscribed.equals(Arrays.asList("screen.state", "device.network", "detection.person", "detection.presence", "detection.proximity", "navigation.view")) : host.subscribed;
+        // And for which page or view is on screen, to step aside for a camera view, and for its dashboard cards.
+        assert host.subscribed.equals(Arrays.asList("screen.state", "device.network", "detection.person", "detection.presence", "detection.proximity", "navigation.view", "dashboard.cards")) : host.subscribed;
         // Outside the window: nothing shows and nothing is reserved.
         assert host.shown.isEmpty() && Arrays.equals(host.insets, new int[] {0, 0, 0, 0}) : host.calls;
 
@@ -429,7 +443,7 @@ public final class CommuteBarTest {
         preViewsClock.now = LogicTest.at(2, 7, 30);
         CommuteBarPlugin preViewsPlugin = new CommuteBarPlugin(preViewsClock, false);
         preViewsPlugin.start(preViews, settings());
-        assert preViews.subscribed.equals(Arrays.asList("screen.state", "device.network", "detection.person", "detection.presence", "detection.proximity")) : preViews.subscribed;
+        assert preViews.subscribed.equals(Arrays.asList("screen.state", "device.network", "detection.person", "detection.presence", "detection.proximity", "dashboard.cards")) : preViews.subscribed;
         preViewsPlugin.tick();
         assert preViews.shown.containsKey("bar") : "an older host still gets the bar: " + preViews.calls;
 

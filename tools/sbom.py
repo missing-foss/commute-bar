@@ -2,7 +2,7 @@
 release convention sets, written beside the ZIP by tools/build.py.
 
 Nothing third-party goes into the ZIP: the manifest, plugin.jar (the plugin's
-own classes; the SDK is only on d8's classpath), the LICENSE and the icon.
+own classes; the SDK is only on d8's classpath), the LICENSE, the icon and the dashboard card's template.
 So the SBOM lists the plugin itself and no components, which states the
 absence rather than implying it.
 
@@ -22,7 +22,7 @@ from pathlib import Path
 # The ZIP's entries that are the plugin's own work. Anything else fails.
 FIRST_PARTY = (
     'kiosk-satellite-plugin.json', 'plugin.jar', 'LICENSE',
-    'assets/icon.png',
+    'assets/icon.png', 'assets/cards/commute.json',
 )
 
 

@@ -19,7 +19,8 @@ import me.jxl.kiosk.plugins.PluginHost;
  * dashboard kept clear of it. It shows only inside a commute's window, expands
  * when someone is in front of the kiosk and collapses to a tab after.
  * A ticker redraws it every second, since the minutes and the rotating line
- * move with the clock. Departures come from {@link HaSource} or {@link DirectSource}.
+ * move with the clock. The same departures go to the dashboard card as card data
+ * ({@link Card}). Departures come from {@link HaSource} or {@link DirectSource}.
  */
 public final class CommuteBarPlugin implements KioskPlugin {
     static final String BAR = "bar";
@@ -58,6 +59,12 @@ public final class CommuteBarPlugin implements KioskPlugin {
     /** A native dashboard's popup, more info dialog or question is open (navigation.view): the same. */
     private boolean dialog;
     private long expandedUntil;
+    /** How many of the plugin's dashboard cards are on screen now, and whether an event has said so in this session. */
+    private int cardsShown;
+    private boolean cardsHeard;
+    /** The card data last published, so it is sent again only when it changes. */
+    private Map<String, Object> cards;
+    private boolean cardData = true;
     /** What the overlay was last shown with, so it is replaced only when its spec changes. */
     private String shownSpec = "";
     /** The insets last asked for, edge and depth, so they are sent again only when either changes. */
@@ -87,12 +94,13 @@ public final class CommuteBarPlugin implements KioskPlugin {
         this.host = host;
         ha.start(host);
         direct.start(host);
-        for (String event : new String[] {"screen.state", "device.network", "detection.person", "detection.presence", "detection.proximity", "navigation.view"}) {
+        for (String event : new String[] {"screen.state", "device.network", "detection.person", "detection.presence", "detection.proximity", "navigation.view", "dashboard.cards"}) {
             // An older host may lack an event: before 2026.11.14 navigation.view is refused as unknown
             // (IllegalArgumentException), and the bar goes on without it.
             try { host.subscribe(event); } catch (UnsupportedOperationException | IllegalArgumentException olderHost) {}
         }
         configure(settings);
+        askForCards();
         if (ticks && this.host != null) {
             ticker = Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "commute-bar");
@@ -100,6 +108,45 @@ public final class CommuteBarPlugin implements KioskPlugin {
                 return t;
             });
             ticker.scheduleAtFixedRate(this::tick, 1, 1, TimeUnit.SECONDS);
+        }
+    }
+
+    /** How many cards show already: the event only tells of changes, and wins if one came first. */
+    private void askForCards() {
+        if (host == null) return;
+        try {
+            host.executeCommand("getCardState", Collections.<String, Object>emptyMap(), (ok, data, error) -> {
+                synchronized (this) {
+                    if (!ok || cardsHeard || host == null || !(data instanceof Map)) return;
+                    cardsShown = shown((Map<?, ?>) data);
+                    if (cardsShown > 0) tick();
+                }
+            });
+        } catch (UnsupportedOperationException | IllegalArgumentException olderHost) {}
+    }
+
+    private static int shown(Map<?, ?> state) {
+        Object shown = state.get("shown");
+        return shown instanceof Number ? ((Number) shown).intValue() : 0;
+    }
+
+    /** Departures are asked for while someone could see them: the bar is on, or a card is on screen. */
+    private boolean watched() { return !options.off || cardsShown > 0; }
+
+    private void publishCards(java.util.Set<Integer> unmet, long now) {
+        if (!cardData) return;
+        Map<String, Object> next = Card.all(commutes, data, unmet, now, clock.zone());
+        if (next.equals(cards)) return;
+        try {
+            host.publishCardData(Card.DATA, next);
+            cards = next;
+        } catch (UnsupportedOperationException olderHost) {
+            cardData = false;
+        } catch (IllegalStateException tooOften) {
+            // Left as it was; the next redraw tries again.
+        } catch (IllegalArgumentException refused) {
+            host.log("Card: " + refused.getMessage());
+            cards = next;
         }
     }
 
@@ -175,6 +222,10 @@ public final class CommuteBarPlugin implements KioskPlugin {
                 // The bar's layer draws over a native dashboard's popups. An app before 2026.12.8 leaves this out.
                 dialog = payload.get("dialog") != null;
                 break;
+            case "ks.dashboard.cards":
+                cardsHeard = true;
+                cardsShown = shown(payload);
+                break;
             default:
                 // HaSource redraws when one of its entities changes.
                 ha.onEvent(event, payload);
@@ -197,7 +248,7 @@ public final class CommuteBarPlugin implements KioskPlugin {
             inWindow |= open;
             String line = c.name + ":";
             if (c.direct()) {
-                DirectSource.Report report = direct.report(c, open);
+                DirectSource.Report report = direct.report(c, open && watched());
                 line = report.text;
                 error |= report.problem;
             }
@@ -205,7 +256,8 @@ public final class CommuteBarPlugin implements KioskPlugin {
             if (open && unmet.contains(c.index)) line += " Off until its Only when entity is " + c.conditionState + ".";
             text.append(text.length() == 0 ? "" : "\n").append(line);
         }
-        if (empty && !commutes.isEmpty()) text.append("\nThe bar is empty now: ").append(inWindow ? "no commute's Only when holds." : "no commute is in its window.");
+        if (options.off && !commutes.isEmpty()) text.append("\nThe bar is off: departures are asked for only while a card is on screen.");
+        else if (empty && !commutes.isEmpty()) text.append("\nThe bar is empty now: ").append(inWindow ? "no commute's Only when holds." : "no commute is in its window.");
         else if (dismissed) text.append("\nHidden until the next window.");
         String status = text.length() > MAX_STATUS ? text.substring(0, MAX_STATUS) : text.toString();
         if (status.equals(shownStatus) && error == shownError) return;
@@ -235,15 +287,22 @@ public final class CommuteBarPlugin implements KioskPlugin {
         Frame all = Frame.of(new Frame.Options(false, false, false, false, false), commutes, data, unmet, now, clock.zone(), true, 0);
         if (all.mode == Frame.Mode.HIDDEN) dismissed = false;
         Frame frame = dismissed ? Frame.HIDDEN : Frame.of(options, commutes, data, unmet, now, clock.zone(), screenOn, expandedUntil);
-        String[] verdict = Outputs.tile(commutes, all.lines);
+        // A network that isn't asked has nothing to say: its commutes read as they do outside their window.
+        List<Line> known = all.lines;
+        if (!watched()) {
+            known = new ArrayList<>();
+            for (Line l : all.lines) if (!l.commute.direct()) known.add(l);
+        }
+        String[] verdict = Outputs.tile(commutes, known, !all.lines.isEmpty());
         try {
-            outputs.publish(host, commutes, all.lines, verdict[0], verdict[1]);
+            outputs.publish(host, commutes, known, verdict[0], verdict[1]);
         } catch (RuntimeException refused) {
             host.log("Readings: " + refused.getMessage());
         }
+        publishCards(unmet, now);
         for (Commute c : commutes) {
-            if (unmet.contains(c.index) || !screenOn || !c.schedule.contains(now, clock.zone())) continue;
-            if (!c.haConnection.isEmpty()) ha.maybeFetch(c, frame.mode == Frame.Mode.EXPANDED, now);
+            if (unmet.contains(c.index) || !screenOn || !watched() || !c.schedule.contains(now, clock.zone())) continue;
+            if (!c.haConnection.isEmpty()) ha.maybeFetch(c, frame.mode == Frame.Mode.EXPANDED || cardsShown > 0, now);
             else if (c.direct()) direct.poll(c, now);
         }
         // Over a camera view or a popup the bar is hidden but its insets stay: the dashboard under it doesn't move.
@@ -317,6 +376,10 @@ public final class CommuteBarPlugin implements KioskPlugin {
         // A new session starts with no status on the host's side, so the next one is sent.
         shownStatus = "";
         shownError = false;
+        // The card data ended with the session, and the next one hears of its cards anew.
+        cards = null;
+        cardsShown = 0;
+        cardsHeard = false;
         host = null;
     }
 

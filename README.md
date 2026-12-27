@@ -4,7 +4,7 @@
 
 # Commute Bar
 
-A plugin for [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite): a slim bar at the top of the kiosk that shows, for the household's regular trips, the next train or bus you can still catch and when to leave for it. It shows up in the time windows you choose, and when someone is in front of the kiosk.
+A plugin for [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite): a slim bar at the top of the kiosk that shows, for the household's regular trips, the next train or bus you can still catch and when to leave for it. It shows up in the time windows you choose, and when someone is in front of the kiosk. The same commutes can sit on a native dashboard as [a card](#the-dashboard-card).
 
 Data comes from Home Assistant (the Swiss public transport integration) or directly from a network: the Swiss open transport API (transport.opendata.ch) Belgian rail through iRail (api.irail.be), or Norway through Entur (api.entur.io).
 
@@ -26,7 +26,7 @@ The bar shows only on a commute's days, inside its window. **The bar's form** ch
 
 ## Home Assistant
 
-Set up a connection in Home Assistant's [Swiss public transport](https://www.home-assistant.io/integrations/swiss_public_transport/) integration first, then pick its **Departure** sensor as the commute's **Connection**. The picker lists every entity, so type `departure` to find it.
+Set up a connection in Home Assistant's [Swiss public transport](https://www.home-assistant.io/integrations/swiss_public_transport/) integration first, then pick its **Departure** sensor as the commute's **Connection**. The picker lists your sensors (every entity before Kiosk Satellite 2026.12.10): type `departure` to find it.
 
 The bar reads that sensor and the ones the integration creates beside it: the two departures after it, and the first one's delay, platform and line. The integration refreshes them anyway, so reading them costs nothing extra. It knows the delay of the first departure only. So inside a window, when the bar is expanded or when fewer than two departures are still in reach on foot, the plugin also calls the integration's `fetch_connections` action, for six departures with their delays. That is one more request to the transport API each time, and the plugin asks at most every two minutes.
 
@@ -124,18 +124,40 @@ Under **Plugin Manager → Commute Bar**:
   there are three commutes.
 - **Layout**: one line per commute, or one rotating line. The rotating line shows each commute for 8 seconds, and the most urgent one for 16;
 - **Edge**: top or bottom. With another plugin's bar at the top, put this one at the bottom: two bars at the same edge overlap;
-- **The bar's form**: **Always expanded**, **Small tab until tapped** or **Expand when someone is there**, the default;
+- **The bar's form**: **Always expanded**, **Small tab until tapped**, **Expand when someone is there**, the default, or **Off**, for a kiosk that only uses [the dashboard card](#the-dashboard-card);
 - **Over the screensaver**: keeps the bar visible over the screensaver.
 
-**Where the bar shows.** On Kiosk Satellite 2026.11.14 and newer, the bar stays on screen over the
-calendar, the Music Library, alarms and the other pages, not only over the dashboard. It steps aside
-while a camera view is open, and comes back when the view closes. On 2026.12.8 and newer it does the
-same for a native dashboard's popups and more info dialogs. On releases before 2026.11.14 it shows
-over the dashboard alone, as before.
+**Where the bar shows.** The bar stays on screen over the calendar, the Music Library, alarms and the
+other pages, not only over the dashboard. It steps aside while a camera view is open, and for a native
+dashboard's popups and more info dialogs, and comes back when they close.
+
+## The dashboard card
+
+On a native dashboard, choose **Add card** and pick **Commute**. The card shows one commute in its own
+place: what to do in large letters (*leave in 4*, then *leave now*), or the departure itself while
+there is plenty of time, then the departure, its delay and its platform.
+
+Its one setting, **Commute**, is **The most urgent** (the default) or **First**, **Second** or
+**Third**, in the order of the plugin's list. The commutes themselves are set up once, on the plugin's
+page. The card is added 6 columns wide and 2 rows high. From 9 columns by 3 rows it also shows the
+minutes to the departure, the one after it, and the arrival for a commute with *Show arrival time*. A
+tap does what the card's own **Tap** setting says; a commute's **Tap action** belongs to the bar.
+
+- **Outside its window**, or while its *Only when* doesn't hold, a commute turns grey and says when
+  its window next opens, such as *tomorrow, from 06:45 to 08:15*. Nothing is asked for then.
+- **A cancelled departure** is named, such as *07:32 cancelled*, beside the next one that runs. Belgian
+  rail and Entur mark them; Swiss data doesn't, and the bar leaves them out as before.
+- **Old data** turns grey, with its age instead of a hint.
+- **Data from Entur** shows on the card while its commute reads Entur.
+
+With **The bar's form** on **Off**, departures from a network are asked for only while a card is on
+screen. While none is, those commutes' readings are empty and **Leave now** is off, so an automation
+that relies on them needs the bar on. If a card comes on screen while it is already time to leave,
+**Time to leave** fires then. The **Show** command does nothing while the bar is off.
 
 ## Requirements
 
-Kiosk Satellite 2026.10.42 or newer, on Android 7.0 or newer, on a device with a screen.
+Kiosk Satellite 2026.12.8 or newer, on Android 7.0 or newer, on a device with a screen.
 
 ## Develop
 
@@ -154,6 +176,7 @@ The build also writes the ZIP's SBOM beside it, `commute-bar-<version>.zip.cdx.j
 - the plugin against the SDK without a device (`tests/CommuteBarTest.java`), with a hand-written host and a clock the test moves;
 - the Home Assistant source (`tests/HaSourceTest.java`) against a host that answers the way Home Assistant does;
 - the direct source (`tests/DirectSourceTest.java`) against answers in the API's own shape: the requests, the polling pace, the fallback and the station lookup;
+- what the dashboard card says, and when it asks for departures (`tests/CardTest.java`), and the card's template (`assets/cards/commute.json`) in Node (`tests/card.test.js`);
 - the manifest's checks (`tests/manifest.test.js`), and the build tools' own tests.
 
 The icon's source is `art/icon.svg`. Render it with `rsvg-convert -w 256 -h 256 art/icon.svg -o assets/icon.png`.

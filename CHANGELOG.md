@@ -2,6 +2,21 @@
 
 Each version's section is what its release says in Kiosk Satellite's plugin update screen.
 
+## 0.3.0
+
+- **Commute**, a card for native dashboards: when to leave for the next train or bus, in a place of its
+  own on the dashboard. It shows the most urgent commute, or the first, second or third of your list.
+  A larger card adds the next departure and the arrival. Outside its window, it says when the commute
+  is next shown.
+- **The card names a cancelled departure**, for Belgian rail and Norway. The bar leaves it out, as
+  before.
+- **The bar's form: Off**, for a kiosk that only uses the card. Departures are then asked for only
+  while a card is on screen.
+- The plugin now asks for the **dashboard.card** permission, which lets it bring the card.
+- Needs Kiosk Satellite 2026.12.8 or newer.
+- **Connection lists only sensors** in its picker, on Kiosk Satellite 2026.12.10 and newer. It used to
+  list every entity in Home Assistant.
+
 ## 0.2.1
 
 - **It steps aside for a native dashboard's popups**, more info dialogs and questions, and comes back

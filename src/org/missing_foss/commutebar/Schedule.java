@@ -63,6 +63,44 @@ final class Schedule {
         return d;
     }
 
+    /** When the window next opens. */
+    static final class Opening {
+        /** 0 for later today, up to 7 for the same weekday next week. */
+        final int daysAhead;
+        /** Calendar.SUNDAY to Calendar.SATURDAY. */
+        final int day;
+        /** Minutes since midnight. */
+        final int start;
+
+        Opening(int daysAhead, int day, int start) {
+            this.daysAhead = daysAhead;
+            this.day = day;
+            this.start = start;
+        }
+
+        boolean before(Opening other) {
+            return daysAhead != other.daysAhead ? daysAhead < other.daysAhead : start < other.start;
+        }
+    }
+
+    /** The next opening after this instant. A window open now counts from its next day. */
+    Opening next(long now, TimeZone zone) {
+        Calendar c = Calendar.getInstance(zone);
+        c.setTimeInMillis(now);
+        int minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
+        int today = c.get(Calendar.DAY_OF_WEEK);
+        for (int ahead = 0; ahead < 7; ahead++) {
+            int day = (today - 1 + ahead) % 7 + 1;
+            if (days[day] && (ahead > 0 || minute < start)) return new Opening(ahead, day, start);
+        }
+        // Only today's weekday, and its window has opened already.
+        return new Opening(7, today, start);
+    }
+
+    String startClock() { return clock(start); }
+
+    String endClock() { return clock(end); }
+
     boolean crossesMidnight() { return end < start; }
 
     /** Whether the window is open at this instant, in this time zone. */

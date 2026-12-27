@@ -12,15 +12,26 @@ import java.util.List;
  */
 final class Snapshot {
     final List<Departure> departures;
+    /** The departures the source marks as cancelled, in time order. Empty from a source that marks none. */
+    final List<Departure> cancelled;
     /** When the source answered, epoch milliseconds. */
     final long receivedAt;
     final boolean stale;
 
     Snapshot(List<Departure> departures, long receivedAt, boolean stale) {
-        List<Departure> sorted = new ArrayList<>(departures);
-        Collections.sort(sorted, (a, b) -> Long.compare(a.expected(), b.expected()));
-        this.departures = Collections.unmodifiableList(sorted);
+        this(departures, Collections.<Departure>emptyList(), receivedAt, stale);
+    }
+
+    Snapshot(List<Departure> departures, List<Departure> cancelled, long receivedAt, boolean stale) {
+        this.departures = sorted(departures);
+        this.cancelled = sorted(cancelled);
         this.receivedAt = receivedAt;
         this.stale = stale;
+    }
+
+    private static List<Departure> sorted(List<Departure> departures) {
+        List<Departure> sorted = new ArrayList<>(departures);
+        Collections.sort(sorted, (a, b) -> Long.compare(a.expected(), b.expected()));
+        return Collections.unmodifiableList(sorted);
     }
 }

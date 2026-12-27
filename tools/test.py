@@ -24,7 +24,7 @@ except ValueError as error:
 sources = [*sorted((root / 'sdk/src').rglob('*.java')), *sorted((root / 'src').rglob('*.java')), *sorted((root / 'tests').rglob('*.java'))]
 with tempfile.TemporaryDirectory(prefix='kiosk-plugin-test-') as directory:
     subprocess.run([tool('javac'), '--release', '8', '-cp', platform, '-d', directory, *map(str, sources)], check=True)
-    for test in ['org.missing_foss.commutebar.LogicTest', 'org.missing_foss.commutebar.CommuteBarTest', 'org.missing_foss.commutebar.HaSourceTest', 'org.missing_foss.commutebar.DirectSourceTest', 'org.missing_foss.commutebar.IrailTest', 'org.missing_foss.commutebar.EnturTest']:
+    for test in ['org.missing_foss.commutebar.LogicTest', 'org.missing_foss.commutebar.CommuteBarTest', 'org.missing_foss.commutebar.HaSourceTest', 'org.missing_foss.commutebar.DirectSourceTest', 'org.missing_foss.commutebar.IrailTest', 'org.missing_foss.commutebar.EnturTest', 'org.missing_foss.commutebar.CardTest']:
         subprocess.run([tool('java'), '-ea', '-Duser.language=en', '-Duser.country=US', '-cp', os.pathsep.join([directory, platform]), test], check=True)
 
 subprocess.run(['node', '--test', *map(str, sorted((root / 'tests').glob('*.test.js')))], check=True)

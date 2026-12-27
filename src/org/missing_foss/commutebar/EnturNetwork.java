@@ -13,7 +13,7 @@ import java.util.TimeZone;
  * departures from its journey planner's GraphQL trip query, which takes POST
  * only. Every request names the app in ET-Client-Name, as Entur asks. A trip may
  * begin with a walk inside the station; the departure shown is its first leg
- * with a line. A trip with a cancelled call is left out: nobody can make it.
+ * with a line. A trip with a cancelled call is kept apart: nobody can make it.
  * Entur has no board in this plugin, so there's no fallback while trips fail.
  */
 final class EnturNetwork implements Network {
@@ -84,7 +84,13 @@ final class EnturNetwork implements Network {
      * The trip query's answer: {data: {trip: {tripPatterns: [{legs: [...]}]}}}.
      * GraphQL reports a refused query as {errors: [...]} with a 200.
      */
-    public List<Departure> connections(String body, List<String> lines) {
+    public List<Departure> connections(String body, List<String> lines) { return read(body, lines, false); }
+
+    @Override
+    public List<Departure> cancelled(String body, List<String> lines) { return read(body, lines, true); }
+
+    /** The trips that run, or the cancelled ones. */
+    private static List<Departure> read(String body, List<String> lines, boolean wanted) {
         Object root = Json.parse(body);
         Object patterns = Json.at(root, "data", "trip", "tripPatterns");
         if (!(patterns instanceof List)) {
@@ -106,7 +112,7 @@ final class EnturNetwork implements Network {
                 if (Boolean.TRUE.equals(Json.at(leg, "fromEstimatedCall", "cancellation"))
                     || Boolean.TRUE.equals(Json.at(leg, "toEstimatedCall", "cancellation"))) cancelled = true;
             }
-            if (first == null || cancelled || !DirectSource.uses(vehicles, lines)) continue;
+            if (first == null || cancelled != wanted || !DirectSource.uses(vehicles, lines)) continue;
             Long planned = IsoTime.parse(Json.at(first, "aimedStartTime"));
             if (planned == null) continue;
             Object last = ((List<?>) legs).get(((List<?>) legs).size() - 1);

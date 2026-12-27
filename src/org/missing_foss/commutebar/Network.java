@@ -28,6 +28,12 @@ interface Network {
     /** The departures in a connections answer, on the wanted lines. At most four. */
     List<Departure> connections(String body, List<String> lines);
 
+    /**
+     * The departures the same answer marks as cancelled, on the wanted lines, which {@link #connections}
+     * leaves out. Empty for a network whose answers don't mark them.
+     */
+    default List<Departure> cancelled(String body, List<String> lines) { return java.util.Collections.emptyList(); }
+
     /** The departure board to ask while connections fail, or null for a network without one. */
     String boardUrl(String from);
 

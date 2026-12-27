@@ -64,7 +64,7 @@ final class Frame {
     /** unmet holds the commutes whose condition doesn't hold now: they stay off the bar even in their window. */
     static Frame of(Options options, List<Commute> commutes, Map<Integer, Snapshot> data, java.util.Set<Integer> unmet,
                     long now, TimeZone zone, boolean screenOn, long expandedUntil) {
-        if (!screenOn) return HIDDEN;
+        if (!screenOn || options.off) return HIDDEN;
         List<Line> open = new ArrayList<>();
         for (Commute c : commutes) {
             if (!unmet.contains(c.index) && c.schedule.contains(now, zone)) open.add(Line.of(c, data.get(c.index), now, zone));
@@ -115,11 +115,18 @@ final class Frame {
 
     /** The top-level settings the frame depends on. */
     static final class Options {
-        static final String ALWAYS = "Always expanded", TAPPED = "Small tab until tapped";
+        static final String ALWAYS = "Always expanded", TAPPED = "Small tab until tapped", OFF = "Off";
         /** tab: a tab until tapped or seen expands it. sensing: being seen does. */
         final boolean rotating, bottom, tab, overScreensaver, sensing;
+        /** No bar at all: only the dashboard card shows the commutes. */
+        final boolean off;
 
         Options(boolean rotating, boolean bottom, boolean tab, boolean overScreensaver, boolean sensing) {
+            this(rotating, bottom, tab, overScreensaver, sensing, false);
+        }
+
+        Options(boolean rotating, boolean bottom, boolean tab, boolean overScreensaver, boolean sensing, boolean off) {
+            this.off = off;
             this.rotating = rotating;
             this.bottom = bottom;
             this.tab = tab;
@@ -131,7 +138,7 @@ final class Frame {
             String form = String.valueOf(settings.get("barForm"));
             boolean always = ALWAYS.equals(form) || switchedOff(settings);
             return new Options("One rotating line".equals(settings.get("layout")), "Bottom".equals(settings.get("edge")),
-                !always, Boolean.TRUE.equals(settings.get("overScreensaver")), !always && !TAPPED.equals(form));
+                !always, Boolean.TRUE.equals(settings.get("overScreensaver")), !always && !TAPPED.equals(form), OFF.equals(form));
         }
 
         /** The form's old switch, saved off. It defaults to on and is never shown, so only that switch could have saved this. */
@@ -142,9 +149,9 @@ final class Frame {
         @Override public boolean equals(Object o) {
             if (!(o instanceof Options)) return false;
             Options x = (Options) o;
-            return rotating == x.rotating && bottom == x.bottom && tab == x.tab && overScreensaver == x.overScreensaver && sensing == x.sensing;
+            return rotating == x.rotating && bottom == x.bottom && tab == x.tab && overScreensaver == x.overScreensaver && sensing == x.sensing && off == x.off;
         }
 
-        @Override public int hashCode() { return (rotating ? 1 : 0) | (bottom ? 2 : 0) | (tab ? 4 : 0) | (overScreensaver ? 8 : 0) | (sensing ? 16 : 0); }
+        @Override public int hashCode() { return (rotating ? 1 : 0) | (bottom ? 2 : 0) | (tab ? 4 : 0) | (overScreensaver ? 8 : 0) | (sensing ? 16 : 0) | (off ? 32 : 0); }
     }
 }

@@ -1,0 +1,207 @@
+{
+ "type": "box",
+ "padding": [
+  2,
+  14
+ ],
+ "child": {
+  "type": "column",
+  "fill": true,
+  "justify": "center",
+  "align": "stretch",
+  "children": [
+   {
+    "type": "row",
+    "gap": 8,
+    "children": [
+     {
+      "type": "icon",
+      "icon": "=data.commutes[config.commute].icon",
+      "size": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? 22 : 18",
+      "color": "=data.commutes[config.commute].calm ? skin.muted : skin.text"
+     },
+     {
+      "type": "text",
+      "flex": 1,
+      "text": "=data.commutes[config.commute].name",
+      "size": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? 16 : 14",
+      "weight": "medium",
+      "color": "=data.commutes[config.commute].calm ? skin.muted : skin.text"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "margin": [
+     4,
+     0,
+     0,
+     0
+    ],
+    "child": {
+     "type": "text",
+     "text": "=data.commutes[config.commute].big",
+     "size": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? 34 : (config.grid_options.columns == 'full' || config.grid_options.columns >= 9) ? 22 : data.commutes[config.commute].fit",
+     "weight": "=data.commutes[config.commute].calm ? 'medium' : 'semibold'",
+     "color": "=data.commutes[config.commute].tone == 'alert' ? (skin.dark ? '#ffb4ab' : '#ba1a1a') : data.commutes[config.commute].tone == 'primary' ? skin.primary : data.commutes[config.commute].tone == 'muted' ? skin.muted : skin.text",
+     "line_height": "=size.row < 56 ? 1.15 : null"
+    }
+   },
+   {
+    "type": "box",
+    "margin": [
+     3,
+     0,
+     0,
+     0
+    ],
+    "child": {
+     "type": "row",
+     "children": [
+      {
+       "type": "text",
+       "size": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? 16 : 13",
+       "text": "=data.commutes[config.commute].time",
+       "weight": "semibold",
+       "visible": "=data.commutes[config.commute].time != ''",
+       "line_height": "=size.row < 56 ? 1.15 : null"
+      },
+      {
+       "type": "spacer",
+       "size": "=data.commutes[config.commute].late != '' ? 5 : 10",
+       "visible": "=data.commutes[config.commute].time != ''"
+      },
+      {
+       "type": "text",
+       "size": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? 16 : 13",
+       "text": "=data.commutes[config.commute].late",
+       "weight": "semibold",
+       "color": "=(skin.dark ? '#ffb4ab' : '#ba1a1a')",
+       "visible": "=data.commutes[config.commute].late != ''",
+       "line_height": "=size.row < 56 ? 1.15 : null"
+      },
+      {
+       "type": "spacer",
+       "size": 10,
+       "visible": "=data.commutes[config.commute].late != ''"
+      },
+      {
+       "type": "text",
+       "size": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? 16 : 13",
+       "text": "=data.commutes[config.commute].away",
+       "visible": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) && data.commutes[config.commute].away != ''",
+       "line_height": "=size.row < 56 ? 1.15 : null"
+      },
+      {
+       "type": "spacer",
+       "size": 10,
+       "visible": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) && data.commutes[config.commute].away != ''"
+      },
+      {
+       "type": "text",
+       "size": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? 16 : 13",
+       "text": "=data.commutes[config.commute].platform",
+       "color": "skin.muted",
+       "visible": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) && data.commutes[config.commute].platform != ''",
+       "line_height": "=size.row < 56 ? 1.15 : null"
+      },
+      {
+       "type": "spacer",
+       "size": 10,
+       "visible": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) && data.commutes[config.commute].platform != ''"
+      },
+      {
+       "type": "text",
+       "size": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? 16 : 13",
+       "text": "=data.commutes[config.commute].note",
+       "color": "skin.muted",
+       "visible": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) && data.commutes[config.commute].note != '' && data.commutes[config.commute].cancelled != ''",
+       "line_height": "=size.row < 56 ? 1.15 : null"
+      },
+      {
+       "type": "spacer",
+       "size": 10,
+       "visible": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) && data.commutes[config.commute].note != '' && data.commutes[config.commute].cancelled != ''"
+      },
+      {
+       "type": "text",
+       "size": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? 16 : 13",
+       "flex": 1,
+       "max_lines": 2,
+       "text": "=data.commutes[config.commute].cancelled != '' ? data.commutes[config.commute].cancelled : ((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) ? data.commutes[config.commute].note : data.commutes[config.commute].small",
+       "color": "=data.commutes[config.commute].cancelled != '' ? (skin.dark ? '#ffb4ab' : '#ba1a1a') : skin.muted",
+       "line_height": "=size.row < 56 ? 1.15 : null"
+      }
+     ]
+    }
+   },
+   {
+    "type": "box",
+    "margin": [
+     9,
+     0,
+     0,
+     0
+    ],
+    "visible": "=((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) && (data.commutes[config.commute].after != '' || data.commutes[config.commute].credit != '')",
+    "child": {
+     "type": "column",
+     "align": "stretch",
+     "children": [
+      {
+       "type": "box",
+       "height": 1,
+       "fill": "skin.border"
+      },
+      {
+       "type": "box",
+       "margin": [
+        8,
+        0,
+        0,
+        0
+       ],
+       "child": {
+        "type": "row",
+        "gap": 10,
+        "children": [
+         {
+          "type": "text",
+          "flex": 1,
+          "text": "=data.commutes[config.commute].after",
+          "size": 14,
+          "color": "skin.muted"
+         },
+         {
+          "type": "text",
+          "text": "=data.commutes[config.commute].credit",
+          "size": 12,
+          "color": "skin.muted",
+          "line_height": "=size.row < 56 ? 1.15 : null"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "type": "box",
+    "margin": [
+     3,
+     0,
+     0,
+     0
+    ],
+    "visible": "=!((config.grid_options.columns == 'full' || config.grid_options.columns >= 9) && config.grid_options.rows >= 3) && data.commutes[config.commute].credit != ''",
+    "child": {
+     "type": "text",
+     "text": "=data.commutes[config.commute].credit",
+     "size": 11,
+     "color": "skin.muted",
+     "line_height": "=size.row < 56 ? 1.15 : null"
+    }
+   }
+  ]
+ }
+}

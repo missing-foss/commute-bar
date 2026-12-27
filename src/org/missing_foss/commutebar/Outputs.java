@@ -99,12 +99,13 @@ final class Outputs {
 
     /**
      * The tile's verdict. Green while every open commute has fresh data,
-     * amber when one is stale or still waiting, grey when none is open.
+     * amber when one is stale or still waiting, grey when none is open. idle says
+     * that one is open but not asked for, since neither the bar nor a card shows.
      */
-    static String[] tile(List<Commute> commutes, List<Line> open) {
+    static String[] tile(List<Commute> commutes, List<Line> open, boolean idle) {
         Words words = Words.now();
         if (commutes.isEmpty()) return new String[] {"", words.noCommutes};
-        if (open.isEmpty()) return new String[] {"", words.waitingWindow};
+        if (open.isEmpty()) return new String[] {"", idle ? words.nothingShown : words.waitingWindow};
         for (Line l : open) {
             // Stale, or no answer yet. "No departure in reach" is an answer.
             if (l.stale || l.waiting) return new String[] {"warn", cut(l.commute.name + ": " + l.hint)};

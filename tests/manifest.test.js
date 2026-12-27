@@ -14,17 +14,17 @@ test('the manifest names the plugin, its entry class and the app version it need
   assert.strictEqual(manifest.id, 'commute-bar');
   assert.strictEqual(manifest.name, 'Commute Bar');
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
-  // Action settings, which the commutes' tap actions use, arrived in 2026.10.42.
-  assert.strictEqual(manifest.minAppVersion, '2026.10.42');
+  // The dashboard card's data and the dashboard.cards event arrived by 2026.12.8.
+  assert.strictEqual(manifest.minAppVersion, '2026.12.8');
   const entry = path.join(root, 'src', ...manifest.entryClass.split('.')) + '.java';
   assert.ok(fs.existsSync(entry), `${manifest.entryClass} has a source file`);
   assert.ok(!manifest.headless, 'the bar needs a screen');
 });
 
-test('the bar asks for overlays, passive reads, Home Assistant commands and its own readings', () => {
+test('the bar asks for overlays, passive reads, Home Assistant commands, its own readings and its card', () => {
   // host.read: the screen, presence and the HA sensors. ha: the entity registry and fetch_connections.
-  // entities: the commutes' readings and leave_now.
-  assert.deepStrictEqual(manifest.capabilities, ['overlay', 'host.read', 'ha', 'entities']);
+  // entities: the commutes' readings and leave_now. dashboard.card: the card and its data.
+  assert.deepStrictEqual(manifest.capabilities, ['overlay', 'host.read', 'ha', 'entities', 'dashboard.card']);
 });
 
 test('the commands and the trigger the plugin answers to', () => {
@@ -63,7 +63,10 @@ test('the settings: the commutes list and the bar, with the defaults the proposa
     assert.deepStrictEqual(row[key].visibleWhen, { key: 'source', notEquals: 'Home Assistant' }, key);
   }
   assert.deepStrictEqual([row.haConnection.type, row.haConnection.required, row.haConnection.includeHidden], ['entity', true, true]);
+  // Connection offers sensors alone; Only when can follow any entity.
+  assert.deepStrictEqual(row.haConnection.domains, ['sensor']);
   assert.deepStrictEqual([row.condition.type, row.condition.default, row.condition.includeHidden], ['entity', '', true]);
+  assert.strictEqual(row.condition.domains, undefined);
   assert.deepStrictEqual(row.conditionState.visibleWhen, { key: 'condition', notEmpty: true });
   assert.strictEqual(row.conditionState.default, 'on');
   assert.ok(commutes.fields.length <= 16, 'a row has at most 16 fields');
@@ -82,7 +85,7 @@ test('the settings: the commutes list and the bar, with the defaults the proposa
   assert.strictEqual(byKey.layout.default, 'One line per commute');
   assert.deepStrictEqual(byKey.edge.options, ['Top', 'Bottom']);
   assert.strictEqual(byKey.edge.default, 'Top');
-  assert.deepStrictEqual(byKey.barForm.options, ['Always expanded', 'Small tab until tapped', 'Expand when someone is there']);
+  assert.deepStrictEqual(byKey.barForm.options, ['Always expanded', 'Small tab until tapped', 'Expand when someone is there', 'Off']);
   assert.strictEqual(byKey.barForm.default, 'Expand when someone is there');
   // The old switch stays declared, or an update would forget it was saved off, and never shows.
   assert.strictEqual(byKey.presence.default, true);

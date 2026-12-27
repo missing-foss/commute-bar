@@ -14,8 +14,8 @@ import java.util.TimeZone;
  * list (about 700 stations, 120 KB) is fetched once a day and a typed name is
  * matched here: the same name first, ignoring case and accents, else the first
  * station whose name starts with it. Departures come from /connections, in
- * Unix seconds with delays in seconds. A cancelled connection is left out:
- * nobody can catch it. iRail has no departure board that says where a train
+ * Unix seconds with delays in seconds. A cancelled connection is kept
+ * apart: nobody can catch it. iRail has no departure board that says where a train
  * calls, so there's no fallback while /connections fails.
  */
 final class IrailNetwork implements Network {
@@ -90,13 +90,19 @@ final class IrailNetwork implements Network {
      * /connections: {connection: [{departure, vias?, arrival}]}. The first vehicle
      * is the departure's, then each change's. Every number is a string.
      */
-    public List<Departure> connections(String body, List<String> lines) {
+    public List<Departure> connections(String body, List<String> lines) { return read(body, lines, false); }
+
+    @Override
+    public List<Departure> cancelled(String body, List<String> lines) { return read(body, lines, true); }
+
+    /** The connections that run, or the cancelled ones. */
+    private static List<Departure> read(String body, List<String> lines, boolean cancelled) {
         Object list = Json.at(Json.parse(body), "connection");
         if (!(list instanceof List)) throw new IllegalArgumentException("no connections in the answer");
         List<Departure> out = new ArrayList<>();
         for (Object item : (List<?>) list) {
             Object from = Json.at(item, "departure"), to = Json.at(item, "arrival");
-            if ("1".equals(Json.at(from, "canceled")) || "1".equals(Json.at(to, "canceled"))) continue;
+            if (cancelled != ("1".equals(Json.at(from, "canceled")) || "1".equals(Json.at(to, "canceled")))) continue;
             Long planned = seconds(Json.at(from, "time"));
             if (planned == null) continue;
             List<String> vehicles = new ArrayList<>();

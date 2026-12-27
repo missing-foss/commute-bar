@@ -109,6 +109,8 @@ final class DirectSource {
 
     static final class Route {
         List<Departure> departures;
+        /** Those the same answer marked as cancelled. */
+        List<Departure> cancelled = java.util.Collections.emptyList();
         long answeredAt;
         long nextDue;
         /** When /connections may be tried again after failing, and how often it has failed in a row. */
@@ -289,7 +291,7 @@ final class DirectSource {
     synchronized Snapshot snapshot(Commute c, long now) {
         Route r = routes.get(key(c));
         if (r == null || r.departures == null) return null;
-        return new Snapshot(r.departures, r.answeredAt, now - r.answeredAt > STALE_MS);
+        return new Snapshot(r.departures, r.cancelled, r.answeredAt, now - r.answeredAt > STALE_MS);
     }
 
     /** Called each redraw for a commute that is open on the bar. Asks if an answer is due. */
@@ -321,11 +323,14 @@ final class DirectSource {
     }
 
     private void answer(Commute c, Network network, String to, Route r, boolean board, String url, String body, long asked) {
-        List<Departure> departures = null;
+        List<Departure> departures = null, cancelled = java.util.Collections.emptyList();
         String problem = null, why = NO_ANSWER;
         try {
             Answer a = body == null ? http.get(url) : http.post(url, body);
-            if (a.code == 200) departures = board ? network.board(a.body, to, c.lines) : network.connections(a.body, c.lines);
+            if (a.code == 200) {
+                if (!board) cancelled = network.cancelled(a.body, c.lines);
+                departures = board ? network.board(a.body, to, c.lines) : network.connections(a.body, c.lines);
+            }
             else problem = "HTTP " + a.code;
         } catch (IOException | RuntimeException failed) {
             // Whatever goes wrong, the route asks again later rather than staying in flight.
@@ -340,6 +345,7 @@ final class DirectSource {
             else if (!board) r.problem = c.lines.isEmpty() ? "No connections found between them." : "No journey found on lines " + c.linesText + ".";
             if (departures != null) {
                 r.departures = departures;
+                r.cancelled = cancelled;
                 r.answeredAt = asked;
                 if (board) r.boardFailures = 0;
                 else { r.failures = 0; r.connectionsAfter = 0; }

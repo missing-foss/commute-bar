@@ -104,10 +104,10 @@ public final class LogicTest {
                 for (String number : new String[] {w.leaveIn, w.in, w.age, w.upToDate}) assert number.contains("%d") : number;
                 for (String text : new String[] {w.then, w.arrives, w.platform, w.stop, w.credit}) assert text.contains("%s") : text;
                 java.util.Locale.setDefault(l);
-                assert Outputs.tile(new ArrayList<Commute>(), new ArrayList<Line>())[1].equals(w.noCommutes);
-                assert Outputs.tile(Arrays.asList(c), new ArrayList<Line>())[1].equals(w.waitingWindow);
-                assert Outputs.tile(Arrays.asList(c), Arrays.asList(Line.of(c, data, now, ZONE)))[1].equals(w.oneUpToDate);
-                assert Outputs.tile(Arrays.asList(c), Arrays.asList(Line.of(c, data, now, ZONE), Line.of(c, data, now, ZONE)))[1].equals(Words.fill(w.upToDate, 2));
+                assert Outputs.tile(new ArrayList<Commute>(), new ArrayList<Line>(), false)[1].equals(w.noCommutes);
+                assert Outputs.tile(Arrays.asList(c), new ArrayList<Line>(), false)[1].equals(w.waitingWindow);
+                assert Outputs.tile(Arrays.asList(c), Arrays.asList(Line.of(c, data, now, ZONE)), false)[1].equals(w.oneUpToDate);
+                assert Outputs.tile(Arrays.asList(c), Arrays.asList(Line.of(c, data, now, ZONE), Line.of(c, data, now, ZONE)), false)[1].equals(Words.fill(w.upToDate, 2));
             }
         } finally {
             java.util.Locale.setDefault(before);

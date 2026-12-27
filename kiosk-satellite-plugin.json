@@ -2,20 +2,63 @@
   "schemaVersion": 1,
   "id": "commute-bar",
   "name": "Commute Bar",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "apiVersion": 1,
   "minAndroidSdk": 24,
-  "minAppVersion": "2026.10.42",
+  "minAppVersion": "2026.12.8",
   "entryClass": "org.missing_foss.commutebar.CommuteBarPlugin",
-  "description": "A slim bar at the top of the kiosk for the household's regular trips: the next train or bus you can still catch, and when to leave for it. From Home Assistant's Swiss public transport integration, the Swiss open transport API, Belgian rail through iRail or Norway through Entur. Norwegian data from Entur, under the Norwegian Licence for Open Government Data (NLOD) 2.0.",
+  "description": "A slim bar at the top of the kiosk, and a card for native dashboards, for the household's regular trips: the next train or bus you can still catch, and when to leave for it. From Home Assistant's Swiss public transport integration, the Swiss open transport API, Belgian rail through iRail or Norway through Entur. Norwegian data from Entur, under the Norwegian Licence for Open Government Data (NLOD) 2.0.",
   "author": "missing-foss",
   "license": "Apache-2.0",
   "capabilities": [
     "overlay",
     "host.read",
     "ha",
-    "entities"
+    "entities",
+    "dashboard.card"
   ],
+  "dashboard": {
+    "cards": [
+      {
+        "key": "commute",
+        "name": "Commute",
+        "description": "When to leave for the next train or bus you can still catch.",
+        "icon": "mdi:train",
+        "group": "information",
+        "template": "cards/commute.json",
+        "size": {
+          "columns": 6,
+          "rows": 2
+        },
+        "settings": [
+          {
+            "key": "commute",
+            "type": "select",
+            "name": "Commute",
+            "default": "urgent",
+            "options": [
+              {
+                "value": "urgent",
+                "label": "The most urgent"
+              },
+              {
+                "value": "first",
+                "label": "First"
+              },
+              {
+                "value": "second",
+                "label": "Second"
+              },
+              {
+                "value": "third",
+                "label": "Third"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "icon": "icon.png",
   "commands": [
     {
@@ -106,7 +149,10 @@
           "required": true,
           "default": "",
           "includeHidden": true,
-          "description": "The Departure sensor of a connection set up in Home Assistant's Swiss public transport integration. The picker lists every entity: type departure to find it.",
+          "domains": [
+            "sensor"
+          ],
+          "description": "The Departure sensor of a connection set up in Home Assistant's Swiss public transport integration. Type departure to find it among your sensors.",
           "visibleWhen": {
             "key": "source",
             "equals": "Home Assistant"
@@ -280,10 +326,11 @@
       "options": [
         "Always expanded",
         "Small tab until tapped",
-        "Expand when someone is there"
+        "Expand when someone is there",
+        "Off"
       ],
       "group": "Bar",
-      "description": "During a window, the bar stays expanded, or waits as a small tab in the corner until it's tapped, or until the kiosk sees someone too. A tab goes back a minute after."
+      "description": "During a window, the bar stays expanded, or waits as a small tab in the corner until it's tapped, or until the kiosk sees someone too. A tab goes back a minute after. Off leaves the commutes to the dashboard card."
     },
     {
       "key": "presence",
