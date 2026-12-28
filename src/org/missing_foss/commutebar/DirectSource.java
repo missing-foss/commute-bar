@@ -38,7 +38,8 @@ import me.jxl.kiosk.plugins.PluginHost;
  * departures that pass the to stop: direct trains only, but live. An answer
  * older than 3 minutes is stale.
  *
- * Requests run on their own thread, never on the plugin's worker.
+ * Requests run on their own thread, never on the plugin's worker. Nothing a
+ * request or its answer throws leaves that thread ({@link Guard}).
  */
 final class DirectSource {
     static final String BASE = "https://transport.opendata.ch/v1/";
@@ -48,6 +49,8 @@ final class DirectSource {
     static final long STALE_MS = 180_000L;
     static final long[] BACKOFF_MS = {120_000L, 240_000L, 480_000L};
     static final int TIMEOUT_MS = 10_000;
+    /** The longest answer read, unpacked. The longest one asked for, iRail's station list, is about 120 KB. */
+    static final int MAX_ANSWER_BYTES = 2 * 1024 * 1024;
     /** Journeys kept for a commute, and asked for with a Lines filter, which leaves few of them: the API's most. */
     static final int SHOWN = 4, FILTERED = 16;
     static final String NO_ANSWER = "the transport API didn't answer";
@@ -135,8 +138,13 @@ final class DirectSource {
     DirectSource(Redraw redraw, Http http, Executor runner) {
         this.redraw = redraw;
         this.http = http;
-        this.runner = runner;
+        this.runner = task -> runner.execute(() -> Guard.run(task, this::failed));
         for (Network n : new Network[] {new Swiss(), new IrailNetwork(), new EnturNetwork()}) networks.put(n.name(), n);
+    }
+
+    /** A task's own failures end in its status; this is for one that couldn't even get there. */
+    private synchronized void failed(Throwable failure) {
+        if (host != null) host.log("Departures: " + failure);
     }
 
     synchronized void start(PluginHost host) { this.host = host; }
@@ -205,7 +213,8 @@ final class DirectSource {
         } catch (Network.Failed failed) {
             problem = failed.getMessage();
             why = NO_ANSWER;
-        } catch (IOException | RuntimeException failed) {
+        } catch (Throwable failed) {
+            // An Error too: an answer can use up the memory or the stack, and the name must not stay in flight.
             problem = failed.getClass().getSimpleName() + ": " + failed.getMessage();
             why = why(failed);
         }
@@ -224,7 +233,7 @@ final class DirectSource {
      * The words for the status. Android 7.0 lacks the root the API's certificate chains to, which only a newer
      * Android cures: a handshake refused because the path didn't validate. Any other TLS failure is just no answer.
      */
-    static String why(Exception failed) {
+    static String why(Throwable failed) {
         if (!(failed instanceof javax.net.ssl.SSLHandshakeException)) return NO_ANSWER;
         for (Throwable t = failed.getCause(); t != null; t = t.getCause()) {
             if (t instanceof java.security.cert.CertPathValidatorException) return UNTRUSTED;
@@ -332,8 +341,8 @@ final class DirectSource {
                 departures = board ? network.board(a.body, to, c.lines) : network.connections(a.body, c.lines);
             }
             else problem = "HTTP " + a.code;
-        } catch (IOException | RuntimeException failed) {
-            // Whatever goes wrong, the route asks again later rather than staying in flight.
+        } catch (Throwable failed) {
+            // Whatever goes wrong, an Error too, the route asks again later rather than staying in flight.
             problem = failed.getClass().getSimpleName() + ": " + failed.getMessage();
             why = why(failed);
         }
@@ -492,7 +501,7 @@ final class DirectSource {
         return h;
     }
 
-    /** The real request: a GET, or a POST of json, with 10 s to connect and 10 s to answer. */
+    /** The real request: a GET, or a POST of json, with 10 s to connect and 10 s to answer. An answer over the limit is an IOException. */
     static Answer fetch(String url, String json) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(TIMEOUT_MS);
@@ -514,7 +523,10 @@ final class DirectSource {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             if (in != null) {
                 byte[] buffer = new byte[8192];
-                for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+                for (int n; (n = in.read(buffer)) > 0; ) {
+                    if (out.size() + n > MAX_ANSWER_BYTES) throw new IOException("the answer is over " + MAX_ANSWER_BYTES + " bytes");
+                    out.write(buffer, 0, n);
+                }
                 in.close();
             }
             return new Answer(code, out.toString("UTF-8"));

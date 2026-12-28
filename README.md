@@ -22,7 +22,9 @@ The leave hint plans with a delay one minute shorter than reported, since a dela
 
 The bar follows the device's language in French, German and Italian, with English for any other, and changes at the next redraw. So do the status tile and the `next_` sensors' text. The `leave_now` sensor and the trigger don't depend on the wording. The settings and the status on the plugin's page stay in English: Kiosk Satellite 2026.10.45 has no way to translate a plugin's manifest.
 
-The bar shows only on a commute's days, inside its window. **The bar's form** chooses how it waits. **Expand when someone is there**, the default, is a small tab in the corner that expands when the kiosk sees someone or the tab is tapped, and goes back to the tab a minute after. **Small tab until tapped** expands only on a tap, and **Always expanded** stays expanded through the window. The older on and off switch carries over: on becomes the default and off becomes **Always expanded**. While expanded, it keeps the dashboard clear of itself; the tab doesn't.
+The bar shows only on a commute's days, inside its window. **The bar's form** chooses how it waits. **Expand when someone is there**, the default, is a small tab in the corner that expands when the kiosk sees someone or the tab is tapped, and goes back to the tab a minute after. **Small tab until tapped** expands only on a tap, and **Always expanded** stays expanded through the window. The older on and off switch carries over: on becomes the default and off becomes **Always expanded**. While expanded, it keeps a Home Assistant dashboard clear of itself; the tab doesn't.
+
+**On a native dashboard, put the bar at the bottom** (**Edge**). Kiosk Satellite makes room for a plugin's bar on Home Assistant's own dashboards, not on native ones. At the top, the expanded bar covers a native dashboard's title and the button in its top right corner, and the small tab covers most of that button. At the bottom both stay free, but the end of a long page stays under the expanded bar.
 
 ## Installation
 
@@ -139,7 +141,7 @@ Under **Plugin Manager → Commute Bar**:
   Satellite release that has the button (older ones simply don't show it), and it is hidden once
   there are three commutes.
 - **Layout**: one line per commute, or one rotating line. The rotating line shows each commute for 8 seconds, and the most urgent one for 16;
-- **Edge**: top or bottom. With another plugin's bar at the top, put this one at the bottom: two bars at the same edge overlap;
+- **Edge**: top or bottom. With another plugin's bar at the top, put this one at the bottom: two bars at the same edge overlap. The bottom is also the better edge on a native dashboard;
 - **The bar's form**: **Always expanded**, **Small tab until tapped**, **Expand when someone is there**, the default, or **Off**, for a kiosk that only uses [the dashboard card](#the-dashboard-card);
 - **Over the screensaver**: keeps the bar visible over the screensaver.
 

@@ -2,6 +2,13 @@
 
 Each version's section is what its release says in Kiosk Satellite's plugin update screen.
 
+## 0.3.2
+
+- **A faulty answer from a transport service can no longer close Kiosk Satellite.** The plugin runs
+  inside the app, so an answer too large for its memory ended the whole app. An answer over 2 MB now
+  counts as no answer: the plugin's page says so, and the commute is asked for again later.
+- **No other failure in the plugin's own tasks closes the app either**, or stops the bar's clock.
+
 ## 0.3.1
 
 - **The README says how to install the plugin**, with a button that opens it in Kiosk Satellite, and

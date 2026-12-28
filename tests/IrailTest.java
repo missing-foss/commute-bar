@@ -25,7 +25,7 @@ public final class IrailTest {
         public DirectSource.Answer get(String url) throws IOException {
             asked.add(url);
             Object a = url.startsWith(IrailNetwork.BASE + "stations/") ? stations : url.startsWith(IrailNetwork.BASE + "connections/") ? connections : null;
-            if (a == null) throw new AssertionError("unexpected " + url);
+            if (a == null) throw DirectSourceTest.Unexpected.url(url);
             if (a instanceof IOException) throw (IOException) a;
             if (a instanceof Integer) return new DirectSource.Answer((Integer) a, "{}");
             return new DirectSource.Answer(200, (String) a);
@@ -50,6 +50,7 @@ public final class IrailTest {
         lookUps();
         throughTheSource();
         defaultNetwork();
+        DirectSourceTest.Unexpected.none();
         System.out.println("IrailTest: ok");
     }
 

@@ -18,6 +18,16 @@ public final class DirectSourceTest {
     static final String BERN = "Bern", ZURICH = "Zürich HB";
     static final String BERN_ID = "8507000", ZURICH_ID = "8503000";
 
+    /**
+     * What a fake was asked and shouldn't have been. A task catches whatever is thrown in it, so
+     * throwing alone would pass for a failed request: each test that uses a fake ends with none().
+     */
+    static final class Unexpected {
+        private static final List<String> SEEN = new ArrayList<>();
+        static IOException url(String url) { SEEN.add(url); return new IOException("unexpected " + url); }
+        static void none() { assert SEEN.isEmpty() : "unexpected " + SEEN; }
+    }
+
     /** Answers by path; records every URL asked. */
     static final class Http implements DirectSource.Http {
         final List<String> asked = new ArrayList<>();
@@ -29,8 +39,9 @@ public final class DirectSourceTest {
             if (a == null && path.equals("locations")) return new DirectSource.Answer(200, url.contains("Bern") ? one(BERN_ID, BERN) : one(ZURICH_ID, ZURICH));
             if (a instanceof IOException) throw (IOException) a;
             if (a instanceof RuntimeException) throw (RuntimeException) a;
+            if (a instanceof Error) throw (Error) a;
             if (a instanceof Integer) return new DirectSource.Answer((Integer) a, "{}");
-            if (a == null) throw new AssertionError("unexpected " + url);
+            if (a == null) throw Unexpected.url(url);
             return new DirectSource.Answer(200, (String) a);
         }
         int count(String path) {
@@ -267,6 +278,9 @@ public final class DirectSourceTest {
         lookups();
         lines(LogicTest.at(2, 7, 0));
         arrivals(LogicTest.at(2, 7, 0));
+        limit();
+        errors(LogicTest.at(2, 7, 0));
+        Unexpected.none();
         System.out.println("DirectSourceTest: ok");
     }
 
@@ -731,4 +745,96 @@ public final class DirectSourceTest {
         assert idle.asked.isEmpty();
     }
 
+    /** A connection whose answer is as long as asked, or without end. Counts what is read of it. */
+    static final class Canned extends java.net.HttpURLConnection {
+        final int code;
+        final long length;
+        long read;
+        boolean disconnected;
+        Canned(int code, long length) { super(null); this.code = code; this.length = length; }
+        private final java.io.InputStream body = new java.io.InputStream() {
+            public int read() { return read++ < length ? 'x' : -1; }
+            public int read(byte[] into, int from, int most) {
+                int n = (int) Math.min(most, length - read);
+                if (n <= 0) return -1;
+                Arrays.fill(into, from, from + n, (byte) 'x');
+                read += n;
+                return n;
+            }
+        };
+        public int getResponseCode() { return code; }
+        public java.io.InputStream getInputStream() { return body; }
+        public java.io.InputStream getErrorStream() { return body; }
+        public void disconnect() { disconnected = true; }
+        public boolean usingProxy() { return false; }
+        public void connect() {}
+    }
+
+    private static Canned canned;
+
+    /** The real request reads up to the limit and gives up past it, whatever the code, without reading the rest. */
+    static void limit() throws Exception {
+        java.net.URL.setURLStreamHandlerFactory(protocol -> !protocol.equals("canned") ? null : new java.net.URLStreamHandler() {
+            protected java.net.URLConnection openConnection(java.net.URL url) { return canned; }
+        });
+        int most = DirectSource.MAX_ANSWER_BYTES;
+        assert most >= 1024 * 1024 && most <= 4 * 1024 * 1024 : most;
+        canned = new Canned(200, most);
+        assert DirectSource.fetch("canned://api/", null).body.length() == most : "up to the limit";
+        for (int code : new int[] {200, 500}) for (long length : new long[] {most + 1L, Long.MAX_VALUE}) {
+            canned = new Canned(code, length);
+            String refused = null;
+            try { DirectSource.fetch("canned://api/", null); } catch (IOException tooLong) { refused = tooLong.getMessage(); }
+            assert refused != null && refused.contains("over " + most) : code + ", " + length + ": " + refused;
+            assert canned.read <= most + 8192L : "the rest stays unread: " + canned.read;
+            assert canned.disconnected;
+        }
+    }
+
+    /**
+     * An Error in a task stays in it: on a thread of the plugin's own it would end all of Kiosk
+     * Satellite. It counts as a failed request, so the name or the route is asked again later.
+     */
+    static void errors(long now) {
+        Host host = new Host();
+        Commute c = direct("Work", "Bern", "Zürich HB");
+        Http http = new Http();
+        http.answers.put("locations", new OutOfMemoryError("test"));
+        DirectSource source = new DirectSource(() -> {}, http, Runnable::run);
+        source.start(host);
+        source.configure(Arrays.asList(c), now);
+        assert source.report(c, true).text.equals("Work: stations not checked yet, " + DirectSource.NO_ANSWER + ".") : source.report(c, true).text;
+        assert host.logs.get(0).contains("OutOfMemoryError") : host.logs;
+        http.answers.remove("locations");
+        source.retry(now + 2 * MIN);
+        assert !source.report(c, true).problem : "looked up again: " + source.report(c, true).text;
+
+        http.answers.put("connections", new OutOfMemoryError("test"));
+        source.poll(c, now + 2 * MIN);
+        assert source.report(c, true).text.endsWith("No departures now: " + DirectSource.NO_ANSWER + ".") : source.report(c, true).text;
+        http.answers.put("connections", connections(now + 10 * MIN));
+        source.poll(c, now + 20 * MIN);
+        assert source.snapshot(c, now + 20 * MIN) != null && !source.report(c, true).problem : "asked again: " + source.report(c, true).text;
+
+        // A real one, from an answer well within the limit: lists inside lists, deeper than the stack.
+        char[] deep = new char[1_000_000];
+        Arrays.fill(deep, '[');
+        http.answers.put("connections", new String(deep));
+        host.logs.clear();
+        source.poll(c, now + 40 * MIN);
+        assert host.logs.size() == 1 && host.logs.get(0).contains("StackOverflowError") : host.logs;
+
+        // What the redraw after a request throws stays in the task too, and is logged; and so does a log that fails.
+        DirectSource redrawing = new DirectSource(() -> { throw new OutOfMemoryError("redraw"); }, new Http(), Runnable::run);
+        host.logs.clear();
+        redrawing.start(host);
+        redrawing.configure(Arrays.asList(c), now);
+        assert host.logs.size() == 2 && host.logs.get(0).contains("redraw") : host.logs;
+        redrawing.start(new PluginHost() {
+            public void showWindow(String title, String message, String buttonLabel) {}
+            public void hideWindow() {}
+            public void log(String message) { throw new OutOfMemoryError("log"); }
+        });
+        redrawing.configure(Arrays.asList(direct("Gym", "Zürich HB", "Bern Wankdorf")), now);
+    }
 }

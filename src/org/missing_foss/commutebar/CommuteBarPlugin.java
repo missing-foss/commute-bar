@@ -73,6 +73,8 @@ public final class CommuteBarPlugin implements KioskPlugin {
     private List<String> skipped = Collections.emptyList();
     private String shownStatus = "";
     private boolean shownError;
+    /** The last failure logged by {@link #failed}. */
+    private String lastFailure = "";
 
     public CommuteBarPlugin() { this(SYSTEM, true); }
 
@@ -107,8 +109,20 @@ public final class CommuteBarPlugin implements KioskPlugin {
                 t.setDaemon(true);
                 return t;
             });
-            ticker.scheduleAtFixedRate(this::tick, 1, 1, TimeUnit.SECONDS);
+            // Guarded, since a tick that throws would be the last one: the bar would stand still.
+            ticker.scheduleAtFixedRate(() -> guarded(this::tick), 1, 1, TimeUnit.SECONDS);
         }
+    }
+
+    /** Runs a task Kiosk Satellite doesn't guard: the ticker's, and what the bar's view does on the main thread. */
+    void guarded(Runnable task) { Guard.run(task, this::failed); }
+
+    /** Logs a failure once, not again each second while it lasts. */
+    private synchronized void failed(Throwable failure) {
+        String text = String.valueOf(failure);
+        if (host == null || text.equals(lastFailure)) return;
+        lastFailure = text;
+        host.log("Commute Bar: " + text);
     }
 
     /** How many cards show already: the event only tells of changes, and wins if one came first. */
@@ -376,6 +390,7 @@ public final class CommuteBarPlugin implements KioskPlugin {
         // A new session starts with no status on the host's side, so the next one is sent.
         shownStatus = "";
         shownError = false;
+        lastFailure = "";
         // The card data ended with the session, and the next one hears of its cards anew.
         cards = null;
         cardsShown = 0;

@@ -178,7 +178,7 @@ I run the emulator. The tablet runs are yours, as before.
 The first build PR is a scaffold in literal-clock's layout:
 
 - `LICENSE`, and the README with the Ko-fi line;
-- the SDK stub and `tools/` (build, manifest and asset checks, `community_plugins.py`, `test.py`);
+- the SDK stub and `tools/` (build, manifest and asset checks, `package_check.py`, `test.py`);
 - the forge `ci.yml` (tests, build, `validate_package`) and the GitHub `build.yml` (tag to draft, pinned SHAs), ready for a later release;
 - an icon, and a plugin that publishes an empty bar.
 

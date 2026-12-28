@@ -160,6 +160,29 @@ public final class CommuteBarTest {
         assert host.services == 1 : "inside the window: " + host.services;
     }
 
+    /** A tick that throws, an Error too, isn't the last one: the ticker goes on, and says it once. */
+    static void ticker() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean failing = new java.util.concurrent.atomic.AtomicBoolean();
+        List<String> logs = java.util.Collections.synchronizedList(new ArrayList<String>());
+        Host host = new Host() { @Override public void log(String message) { logs.add(message); } };
+        CommuteBarPlugin plugin = new CommuteBarPlugin(new CommuteBarPlugin.Clock() {
+            public long now() {
+                asked.incrementAndGet();
+                if (failing.get()) throw new OutOfMemoryError("test");
+                return LogicTest.at(2, 6, 0);
+            }
+            public TimeZone zone() { return LogicTest.ZONE; }
+        }, true);
+        plugin.start(host, settings());
+        failing.set(true);
+        int before = asked.get();
+        for (int i = 0; i < 100 && asked.get() < before + 2; i++) Thread.sleep(100);
+        assert asked.get() >= before + 2 : "a second tick after one that threw";
+        plugin.stop();
+        assert logs.size() == 1 && logs.get(0).contains("OutOfMemoryError") : logs;
+    }
+
     /** The direct source's budget: requests only inside a window, with the screen on and the network up. */
     static void directBudget() {
         Clock clock = new Clock();
@@ -645,6 +668,8 @@ public final class CommuteBarTest {
         assert older.status.contains("newer Kiosk Satellite") && older.insets == null : older.calls;
         fallback.tick();
         assert older.calls.size() == 1 : older.calls;
+        ticker();
+        DirectSourceTest.Unexpected.none();
         System.out.println("CommuteBarTest: ok");
     }
 }

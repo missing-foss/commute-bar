@@ -35,13 +35,13 @@ public final class EnturTest {
         Object stops = STOPS, trips = TRIPS;
         public DirectSource.Answer get(String url) throws IOException {
             asked.add(url);
-            if (!url.startsWith(EnturNetwork.GEOCODER + "autocomplete?")) throw new AssertionError("unexpected " + url);
+            if (!url.startsWith(EnturNetwork.GEOCODER + "autocomplete?")) throw DirectSourceTest.Unexpected.url(url);
             return answer(stops);
         }
         public DirectSource.Answer post(String url, String json) throws IOException {
             asked.add(url);
             posted.add(json);
-            if (!url.equals(EnturNetwork.JOURNEYS)) throw new AssertionError("unexpected " + url);
+            if (!url.equals(EnturNetwork.JOURNEYS)) throw DirectSourceTest.Unexpected.url(url);
             return answer(trips);
         }
         private static DirectSource.Answer answer(Object a) throws IOException {
@@ -57,6 +57,7 @@ public final class EnturTest {
         request();
         throughTheSource();
         credits();
+        DirectSourceTest.Unexpected.none();
         System.out.println("EnturTest: ok");
     }
 

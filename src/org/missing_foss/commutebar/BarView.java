@@ -37,7 +37,7 @@ final class BarView implements OverlayFactory {
     void show(Frame frame) {
         this.frame = frame;
         LinearLayout r = root;
-        if (r != null) r.post(() -> { if (root == r) render(); });
+        if (r != null) r.post(() -> plugin.guarded(() -> { if (root == r) render(); }));
     }
 
     @Override public View create(Context context, KsTheme theme) {
@@ -148,9 +148,7 @@ final class BarView implements OverlayFactory {
         set(row, THEN, tab || !Frame.thenFits(widthDp, arrival, words) ? "" : line.then, 14, 400, "onSurfaceVariant", 12, 0);
         row.setOnClickListener(v -> {
             // Outside KS's guards: a session that ended between the tap and the call must not end the app.
-            try {
-                if (tab) plugin.tabTapped(); else plugin.tapped(line.commute);
-            } catch (RuntimeException sessionEnded) {}
+            plugin.guarded(() -> { if (tab) plugin.tabTapped(); else plugin.tapped(line.commute); });
         });
     }
 

@@ -30,6 +30,7 @@ public final class CardTest {
         entur();
         cardCount();
         homeAssistant();
+        DirectSourceTest.Unexpected.none();
         System.out.println("CardTest: ok");
     }
 
