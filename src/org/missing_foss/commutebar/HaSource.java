@@ -34,6 +34,11 @@ final class HaSource {
     /** The sensors followed live; platform and line are read when the first departure changes. */
     static final List<String> FOLLOWED = Arrays.asList("departure", "departure1", "departure2", "delay");
     static final long FETCH_EVERY_MS = 120_000L;
+    /**
+     * How long past the two minutes an answer still counts: the next call goes out only then, and until
+     * it answers the last answer is better than the sensors, which often disagree with it.
+     */
+    static final long FETCH_GRACE_MS = 30_000L;
     static final int FETCH_LIMIT = 6;
 
     interface Redraw { void redraw(); }
@@ -272,7 +277,7 @@ final class HaSource {
         Connection conn = connections.get(c.haConnection);
         if (conn == null) return null;
         Fetched f = useFetched ? fetched.get(c.haConnection) : null;
-        if (f != null && now - f.at < FETCH_EVERY_MS) {
+        if (f != null && now - f.at < FETCH_EVERY_MS + FETCH_GRACE_MS) {
             freshAt.put(c.haConnection, f.at);
             return new Snapshot(f.departures, f.at, false);
         }

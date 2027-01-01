@@ -22,9 +22,9 @@ The leave hint plans with a delay one minute shorter than reported, since a dela
 
 The bar follows the device's language in French, German and Italian, with English for any other, and changes at the next redraw. So do the status tile and the `next_` sensors' text. The `leave_now` sensor and the trigger don't depend on the wording. The settings and the status on the plugin's page stay in English: Kiosk Satellite 2026.10.45 has no way to translate a plugin's manifest.
 
-The bar shows only on a commute's days, inside its window. **The bar's form** chooses how it waits. **Expand when someone is there**, the default, is a small tab in the corner that expands when the kiosk sees someone or the tab is tapped, and goes back to the tab a minute after. **Small tab until tapped** expands only on a tap, and **Always expanded** stays expanded through the window. The older on and off switch carries over: on becomes the default and off becomes **Always expanded**. While expanded, it keeps a Home Assistant dashboard clear of itself; the tab doesn't.
+The bar shows only on a commute's days, inside its window. **The bar's form** chooses how it waits. **Expand when someone is there**, the default, is a small tab in the corner that expands when the kiosk sees someone or the tab is tapped, and goes back to the tab a minute after. **Small tab until tapped** expands only on a tap, and **Always expanded** stays expanded through the window. The older on and off switch carries over: on becomes the default and off becomes **Always expanded**. While expanded, it keeps a Home Assistant dashboard clear of itself; the tab doesn't. A page that lays out its own edges, such as Panalume 0.44.1, may not make room: the expanded bar then covers the edge of its cards. **Small tab until tapped** suits such a page better.
 
-**On a native dashboard, put the bar at the bottom** (**Edge**). Kiosk Satellite makes room for a plugin's bar on Home Assistant's own dashboards, not on native ones. At the top, the expanded bar covers a native dashboard's title and the button in its top right corner, and the small tab covers most of that button. At the bottom both stay free, but the end of a long page stays under the expanded bar.
+**On a native dashboard, a bar at the top moves to the bottom**, and goes back when the dashboard closes. Kiosk Satellite makes room for a plugin's bar on Home Assistant's own dashboards, not on native ones, where a bar at the top would cover the title and the close button. The end of a long page stays under the expanded bar. This needs Kiosk Satellite 2026.12.41 or newer. On an older one the bar stays at the top, so put it at the bottom yourself (**Edge**).
 
 ## Installation
 
@@ -71,7 +71,7 @@ Readings appear on the plugin's page in Plugin Manager. With ESPHome on in Kiosk
 - **one text reading per commute**, with its line: `07:42 · +2 · in 9 min · leave in 3 · pl. 4 · then 07:57`. It is empty while the commute is outside its window or its condition doesn't hold;
 - **Leave now**, a binary sensor: on while any commute says "leave now".
 
-As Leave now turns on, the plugin also fires its **Time to leave** trigger, which you can map to any gesture action in Kiosk Satellite.
+As Leave now turns on, the plugin also fires its **Time to leave** trigger, which you can map to any gesture action in Kiosk Satellite. If Leave now goes off and comes back within half a minute, the trigger doesn't fire a second time.
 
 The plugin itself never makes a sound. To be told, add an automation in Home Assistant, for example one that flashes the hallway light:
 
@@ -141,7 +141,7 @@ Under **Plugin Manager → Commute Bar**:
   Satellite release that has the button (older ones simply don't show it), and it is hidden once
   there are three commutes.
 - **Layout**: one line per commute, or one rotating line. The rotating line shows each commute for 8 seconds, and the most urgent one for 16;
-- **Edge**: top or bottom. With another plugin's bar at the top, put this one at the bottom: two bars at the same edge overlap. The bottom is also the better edge on a native dashboard;
+- **Edge**: top or bottom. With another plugin's bar at the top, put this one at the bottom: two bars at the same edge overlap. On a native dashboard, Top moves to the bottom too;
 - **The bar's form**: **Always expanded**, **Small tab until tapped**, **Expand when someone is there**, the default, or **Off**, for a kiosk that only uses [the dashboard card](#the-dashboard-card);
 - **Over the screensaver**: keeps the bar visible over the screensaver.
 

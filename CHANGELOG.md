@@ -2,6 +2,16 @@
 
 Each version's section is what its release says in Kiosk Satellite's plugin update screen.
 
+## 0.4.0
+
+- **On a native dashboard, a bar at the top moves to the bottom**, the small tab too, and goes back when
+  the dashboard closes. The dashboard's title and its close button stay free. This needs Kiosk
+  Satellite 2026.12.41 or newer. On an older one, choose the bottom edge yourself.
+- **Time to leave fires once per departure** with the Home Assistant source. It could fire several times,
+  and Leave now could go off and on again.
+- **A transport service that answers too slowly no longer holds the plugin up.** After 30 seconds, a
+  request counts as no answer and is made again later.
+
 ## 0.3.2
 
 - **A faulty answer from a transport service can no longer close Kiosk Satellite.** The plugin runs

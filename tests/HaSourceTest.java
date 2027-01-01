@@ -208,7 +208,7 @@ public final class HaSourceTest {
         ha.maybeFetch(c, false, now);
         assert host.lastService == null;
 
-        // Expanded: fetch_connections, limit 6, for this entry, and its answer wins for two minutes.
+        // Expanded: fetch_connections, limit 6, for this entry, and its answer wins until the next one, due two minutes later.
         Map<String, Object> one = new HashMap<>();
         one.put("departure", iso(now + 12 * MIN));
         one.put("delay", 2);
@@ -236,7 +236,8 @@ public final class HaSourceTest {
         ha.maybeFetch(c, true, now + 2 * MIN);
         assert host.lastService != null;
         assert ha.snapshot(c, now + 2 * MIN + 1).departures.get(1).delay == 4;
-        assert ha.snapshot(c, now + 4 * MIN + 1).departures.get(1).delay == null : "an old answer gives way to the sensors";
+        assert ha.snapshot(c, now + 4 * MIN + 29_999L).departures.get(1).delay == 4 : "the next call may still be out";
+        assert ha.snapshot(c, now + 4 * MIN + 30_000L).departures.get(1).delay == null : "an old answer gives way to the sensors";
 
         // The refresh command shortens the two minutes to one, however often it comes.
         int calls = count(host);

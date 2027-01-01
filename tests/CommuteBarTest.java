@@ -63,12 +63,23 @@ public final class CommuteBarTest {
         final List<Map<String, Object>> cards = new ArrayList<>();
         boolean tooOften;
         int cardsShown;
+        // What getNavigationView answers, at once or when the test says so, or how it refuses.
+        Map<String, Object> onScreen = view("dashboard", null);
+        boolean holdView;
+        CommandCallback heldView;
+        RuntimeException viewError;
         @Override public void publishCardData(String key, Map<String, Object> value) {
             assert key.equals(Card.DATA);
             if (tooOften) throw new IllegalStateException("Too many card data changes");
             cards.add(value);
         }
         @Override public void executeCommand(String command, Map<String, Object> arguments, CommandCallback callback) {
+            if (command.equals("getNavigationView")) {
+                if (viewError != null) throw viewError;
+                if (holdView) heldView = callback;
+                else callback.onResult(onScreen != null, onScreen, null);
+                return;
+            }
             assert command.equals("getCardState") : command;
             callback.onResult(true, payload("shown", cardsShown), null);
         }
@@ -78,7 +89,7 @@ public final class CommuteBarTest {
     }
 
     /** A host with Home Assistant behind it: the registry and the service answer as HaSourceTest's host does. */
-    static final class HaHost extends Host {
+    static class HaHost extends Host {
         final HaSourceTest.Host ha = new HaSourceTest.Host();
         int services;
         @Override public void haCall(Map<String, Object> message, CommandCallback callback) {
@@ -86,7 +97,7 @@ public final class CommuteBarTest {
             ha.haCall(message, callback);
         }
         @Override public void executeCommand(String command, Map<String, Object> arguments, CommandCallback callback) {
-            if (command.equals("getCardState")) super.executeCommand(command, arguments, callback);
+            if (command.equals("getCardState") || command.equals("getNavigationView")) super.executeCommand(command, arguments, callback);
             else ha.executeCommand(command, arguments, callback);
         }
     }
@@ -160,6 +171,57 @@ public final class CommuteBarTest {
         assert host.services == 1 : "inside the window: " + host.services;
     }
 
+    /**
+     * Between two fetch_connections answers the line never falls back to the sensors, which here don't
+     * know the train's delay: the answer in hand counts until the next one is there. Ticked every
+     * second over six calls, each answered four seconds later. One departure, one trigger.
+     */
+    static void betweenAnswers() {
+        Clock clock = new Clock();
+        long at = LogicTest.at(2, 7, 30);
+        clock.now = at;
+        List<Runnable> waiting = new ArrayList<>();
+        HaHost host = new HaHost() {
+            @Override public void haCall(Map<String, Object> message, CommandCallback callback) {
+                if (!"call_service".equals(message.get("type"))) { super.haCall(message, callback); return; }
+                super.haCall(message, (ok, data, error) -> waiting.add(() -> callback.onResult(ok, data, error)));
+            }
+        };
+        host.ha.entities.put(HaSourceTest.SENSOR, HaSourceTest.entry("Bern Zürich_departure"));
+        host.ha.entities.put("sensor.bern_zurich_departure_1", HaSourceTest.entry("Bern Zürich_departure1"));
+        Map<String, Object> first = payload("departure", HaSourceTest.iso(at + 12 * 60_000L)), second = payload("departure", HaSourceTest.iso(at + 27 * 60_000L));
+        first.put("delay", 5);
+        host.ha.serviceResult = payload("response", payload("connections", Arrays.asList(first, second)));
+        CommuteBarPlugin plugin = new CommuteBarPlugin(clock, false);
+        Map<String, Object> row = LogicTest.row("Work", "Mon–Fri", "07:00-08:00", 5, 2, 15);
+        row.put("haConnection", HaSourceTest.SENSOR);
+        Map<String, Object> s = settings("barForm", "Always expanded");
+        s.put("commutes", Arrays.asList(row));
+        plugin.start(host, s);
+        plugin.onEvent("ks.ha.entity." + HaSourceTest.SENSOR, HaSourceTest.state(HaSourceTest.iso(at + 12 * 60_000L)));
+        plugin.onEvent("ks.ha.entity.sensor.bern_zurich_departure_1", HaSourceTest.state(HaSourceTest.iso(at + 27 * 60_000L)));
+        assert host.services == 1 && host.texts.get("next_1").startsWith("07:42 · in") : host.services + " " + host.texts;
+
+        int answered = -1;
+        long asked = clock.now;
+        for (int i = 0; i <= 10 * 60 + 30; i++) {
+            clock.now = at + i * 1_000L;
+            if (!waiting.isEmpty() && clock.now - asked >= 4_000L) {
+                waiting.remove(0).run();
+                if (answered < 0) answered = host.published.size() - 1;
+            }
+            boolean idle = waiting.isEmpty();
+            plugin.tick();
+            if (idle && !waiting.isEmpty()) asked = clock.now;
+        }
+        assert host.services == 6 : "a call every two minutes: " + host.services;
+        List<String> since = host.published.subList(answered, host.published.size());
+        for (String said : since) {
+            assert !said.startsWith("next_1=") || said.startsWith("next_1=07:42 · +5 · ") : "without the delay between two answers: " + since;
+        }
+        assert Boolean.TRUE.equals(host.leaving) && host.triggers == 1 : host.leaving + ", triggers: " + host.triggers;
+    }
+
     /** A tick that throws, an Error too, isn't the last one: the ticker goes on, and says it once. */
     static void ticker() throws Exception {
         java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
@@ -181,6 +243,54 @@ public final class CommuteBarTest {
         assert asked.get() >= before + 2 : "a second tick after one that threw";
         plugin.stop();
         assert logs.size() == 1 && logs.get(0).contains("OutOfMemoryError") : logs;
+    }
+
+    /** The same failure is said once while a session lasts, and again in the next one. */
+    static void failuresPerSession() {
+        List<String> logs = new ArrayList<>();
+        Host host = new Host() { @Override public void log(String message) { logs.add(message); } };
+        Clock clock = new Clock();
+        clock.now = LogicTest.at(2, 6, 0);
+        CommuteBarPlugin plugin = new CommuteBarPlugin(clock, false);
+        Runnable failing = () -> { throw new OutOfMemoryError("test"); };
+        plugin.start(host, settings());
+        plugin.guarded(failing);
+        plugin.guarded(failing);
+        assert logs.size() == 1 && logs.get(0).contains("OutOfMemoryError") : logs;
+        plugin.stop();
+        plugin.start(host, settings());
+        plugin.guarded(failing);
+        assert logs.size() == 2 && logs.get(1).equals(logs.get(0)) : "said again in the next session: " + logs;
+    }
+
+    /** What a tap throws stays in it, on a line and on the tab: the main thread is all of Kiosk Satellite's. */
+    static void taps() {
+        List<String> logs = new ArrayList<>();
+        boolean[] failing = {false};
+        Host host = new Host() {
+            @Override public void log(String message) { logs.add(message); }
+            @Override public void runAction(String setting, CommandCallback callback) {
+                if (failing[0]) throw new OutOfMemoryError("action");
+                super.runAction(setting, callback);
+            }
+        };
+        CommuteBarPlugin plugin = new CommuteBarPlugin(new CommuteBarPlugin.Clock() {
+            public long now() {
+                if (failing[0]) throw new OutOfMemoryError("tab");
+                return LogicTest.at(2, 7, 30);
+            }
+            public TimeZone zone() { return LogicTest.ZONE; }
+        }, false);
+        Map<String, Object> row = LogicTest.row("Work", "Mon–Fri", "07:00-08:00", 5, 2, 15);
+        row.put("tap", payload("command", "refresh"));
+        Commute commute = Commute.parse(Arrays.asList(row), new ArrayList<String>()).get(0);
+        plugin.start(host, settings());
+        plugin.clicked(commute, false);
+        assert host.actions.equals(Arrays.asList("commutes.0.tap")) && logs.isEmpty() : host.actions + " " + logs;
+        failing[0] = true;
+        plugin.clicked(commute, false);
+        plugin.clicked(commute, true);
+        assert logs.size() == 2 && logs.get(0).contains("action") && logs.get(1).contains("tab") : logs;
     }
 
     /** The direct source's budget: requests only inside a window, with the screen on and the network up. */
@@ -386,17 +496,26 @@ public final class CommuteBarTest {
         // Starting in a "leave now" minute: the sensor is on, but a restart doesn't fire the trigger.
         Host host = new Host();
         Outputs o = new Outputs();
-        o.publish(host, commutes, Arrays.asList(leave), "on", "x");
+        o.publish(host, commutes, Arrays.asList(leave), "on", "x", now);
         assert Boolean.TRUE.equals(host.leaving) && host.triggers == 0;
-        o.publish(host, commutes, new ArrayList<Line>(), "on", "x");
-        o.publish(host, commutes, Arrays.asList(leave), "on", "x");
-        assert host.triggers == 1 : "off, then on, fires";
+        o.publish(host, commutes, new ArrayList<Line>(), "on", "x", now + 60_000L);
+        o.publish(host, commutes, Arrays.asList(leave), "on", "x", now + 90_000L);
+        assert host.triggers == 1 : "off for half a minute, then on, fires";
+        // Off for a moment only: the sensor follows, the trigger doesn't fire a second time.
+        o.publish(host, commutes, new ArrayList<Line>(), "on", "x", now + 100_000L);
+        assert Boolean.FALSE.equals(host.leaving);
+        o.publish(host, commutes, Arrays.asList(leave), "on", "x", now + 129_999L);
+        assert Boolean.TRUE.equals(host.leaving) && host.triggers == 1 : "off for less than half a minute: " + host.triggers;
+        // A clock set back while it is off doesn't hold the trigger up.
+        o.publish(host, commutes, new ArrayList<Line>(), "on", "x", now + 140_000L);
+        o.publish(host, commutes, Arrays.asList(leave), "on", "x", now);
+        assert host.triggers == 2 : "after the clock was set back: " + host.triggers;
 
         // A rename reaches the sensor even when its value stays the same: empty before and after.
-        o.publish(host, commutes, new ArrayList<Line>(), "on", "x");
+        o.publish(host, commutes, new ArrayList<Line>(), "on", "x", now);
         int before = host.published.size();
         Map<String, Object> renamed = LogicTest.row("Office", "Every day", "06:00-09:00", 5, 2, 15);
-        o.publish(host, Commute.parse(Arrays.asList(renamed), new ArrayList<String>()), new ArrayList<Line>(), "on", "x");
+        o.publish(host, Commute.parse(Arrays.asList(renamed), new ArrayList<String>()), new ArrayList<Line>(), "on", "x", now);
         assert host.published.subList(before, host.published.size()).contains("next_1=") : host.published.subList(before, host.published.size());
 
         // The tile's text is cut to 80 characters.
@@ -445,7 +564,97 @@ public final class CommuteBarTest {
         return payload;
     }
 
+    static Map<String, Object> dashboard(String type) {
+        Map<String, Object> payload = view("dashboard", null);
+        payload.put("type", type);
+        return payload;
+    }
+
+    /** On a native dashboard a bar at the top moves to the bottom, tab included, and its insets stay at the top. */
+    static void nativeDashboards() {
+        Clock clock = new Clock();
+        clock.now = LogicTest.at(2, 7, 30);
+        Host host = new Host();
+        CommuteBarPlugin plugin = new CommuteBarPlugin(clock, false);
+        plugin.start(host, settings("barForm", "Always expanded"));
+        int[] top = {0, 40, 0, 0};
+        assert OverlaySpec.TOP.equals(host.shown.get("bar").anchor()) && Arrays.equals(host.insets, top) : Arrays.toString(host.insets);
+        plugin.onEvent("ks.navigation.view", dashboard("native"));
+        assert OverlaySpec.BOTTOM.equals(host.shown.get("bar").anchor()) : host.shown.get("bar").anchor();
+        assert Arrays.equals(host.insets, top) : "the page underneath doesn't jump: " + Arrays.toString(host.insets);
+        int calls = host.calls.size();
+        clock.now += 1_000L;
+        plugin.tick();
+        assert !host.calls.subList(calls, host.calls.size()).contains("show bar") : "moved once: " + host.calls;
+        // A popup over it, and closed again: hidden, then back at the bottom.
+        Map<String, Object> popup = dashboard("native");
+        popup.put("dialog", "popup");
+        plugin.onEvent("ks.navigation.view", popup);
+        assert host.shown.isEmpty();
+        plugin.onEvent("ks.navigation.view", dashboard("native"));
+        assert OverlaySpec.BOTTOM.equals(host.shown.get("bar").anchor());
+        // Home Assistant's page, another view, or an app that has no type field: the edge chosen.
+        for (Map<String, Object> other : Arrays.asList(dashboard("webview"), view("calendar", null), view("dashboard", null))) {
+            plugin.onEvent("ks.navigation.view", dashboard("native"));
+            plugin.onEvent("ks.navigation.view", other);
+            assert OverlaySpec.TOP.equals(host.shown.get("bar").anchor()) && Arrays.equals(host.insets, top) : other;
+        }
+        // The small tab: from corner to corner.
+        plugin.configure(settings("barForm", "Small tab until tapped"));
+        assert OverlaySpec.TOP_RIGHT.equals(host.shown.get("bar").anchor()) : host.shown.get("bar").anchor();
+        plugin.onEvent("ks.navigation.view", dashboard("native"));
+        assert OverlaySpec.BOTTOM_RIGHT.equals(host.shown.get("bar").anchor()) : host.shown.get("bar").anchor();
+        // The bar grows while it's down there: it is drawn at the bottom, and its room is still asked for at the top.
+        plugin.configure(settings("barForm", "Always expanded"));
+        assert OverlaySpec.BOTTOM.equals(host.shown.get("bar").anchor()) && Arrays.equals(host.insets, top) : Arrays.toString(host.insets);
+        // Edge on Bottom: at the bottom either way, its room too.
+        plugin.configure(settings("barForm", "Always expanded", "edge", "Bottom"));
+        for (String type : new String[] {"native", "webview"}) {
+            plugin.onEvent("ks.navigation.view", dashboard(type));
+            assert OverlaySpec.BOTTOM.equals(host.shown.get("bar").anchor()) && Arrays.equals(host.insets, new int[] {0, 0, 0, 40}) : type;
+        }
+
+        // A native start dashboard: no event tells of it, so the plugin asks as it starts, and in each session.
+        host.onScreen = dashboard("native");
+        plugin.stop();
+        host.shown.clear();
+        plugin.start(host, settings("barForm", "Always expanded"));
+        assert OverlaySpec.BOTTOM.equals(host.shown.get("bar").anchor()) : "at the bottom from the start";
+        host.onScreen = dashboard("webview");
+        plugin.stop();
+        host.shown.clear();
+        plugin.start(host, settings("barForm", "Always expanded"));
+        assert OverlaySpec.TOP.equals(host.shown.get("bar").anchor()) : "nothing kept from the session before";
+        // Nor before the answer comes: whatever was on screen last, the bar is at its edge until then.
+        host.holdView = true;
+        Map<String, Object> question = view("dashboard", "confirmation");
+        for (Map<String, Object> last : Arrays.asList(dashboard("native"), view("camera", null), question)) {
+            plugin.onEvent("ks.navigation.view", last);
+            plugin.stop();
+            host.shown.clear();
+            plugin.start(host, settings("barForm", "Always expanded"));
+            assert host.shown.containsKey("bar") && OverlaySpec.TOP.equals(host.shown.get("bar").anchor()) : "kept from the session before: " + last;
+        }
+        // An event that comes before the answer is newer than it.
+        plugin.stop();
+        plugin.start(host, settings("barForm", "Always expanded"));
+        plugin.onEvent("ks.navigation.view", dashboard("native"));
+        host.heldView.onResult(true, dashboard("webview"), null);
+        assert OverlaySpec.BOTTOM.equals(host.shown.get("bar").anchor()) : "the event wins";
+        // An app that doesn't know the command, or can't answer: the edge chosen.
+        for (RuntimeException refused : new RuntimeException[] {new UnsupportedOperationException(), new IllegalArgumentException(), null}) {
+            Host older = new Host();
+            older.viewError = refused;
+            older.onScreen = null;
+            CommuteBarPlugin there = new CommuteBarPlugin(clock, false);
+            there.start(older, settings("barForm", "Always expanded"));
+            assert OverlaySpec.TOP.equals(older.shown.get("bar").anchor()) : String.valueOf(refused);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        nativeDashboards();
+        betweenAnswers();
         Clock clock = new Clock();
         clock.now = LogicTest.at(2, 6, 0);
         Host host = new Host();
@@ -669,6 +878,8 @@ public final class CommuteBarTest {
         fallback.tick();
         assert older.calls.size() == 1 : older.calls;
         ticker();
+        failuresPerSession();
+        taps();
         DirectSourceTest.Unexpected.none();
         System.out.println("CommuteBarTest: ok");
     }

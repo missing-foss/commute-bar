@@ -58,6 +58,10 @@ public final class CommuteBarPlugin implements KioskPlugin {
     private boolean cameraView;
     /** A native dashboard's popup, more info dialog or question is open (navigation.view): the same. */
     private boolean dialog;
+    /** A native dashboard is on screen (navigation.view): Edge on Top moves to the bottom, clear of its title and close button. */
+    private boolean nativeDashboard;
+    /** Whether an event has said in this session what is on screen. */
+    private boolean viewHeard;
     private long expandedUntil;
     /** How many of the plugin's dashboard cards are on screen now, and whether an event has said so in this session. */
     private int cardsShown;
@@ -103,6 +107,7 @@ public final class CommuteBarPlugin implements KioskPlugin {
         }
         configure(settings);
         askForCards();
+        askForView();
         if (ticks && this.host != null) {
             ticker = Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "commute-bar");
@@ -138,6 +143,32 @@ public final class CommuteBarPlugin implements KioskPlugin {
             });
         } catch (UnsupportedOperationException | IllegalArgumentException olderHost) {}
     }
+
+    /** What is on screen already, a native start dashboard for one: the event only tells of changes, and wins if one came first. */
+    private void askForView() {
+        if (host == null) return;
+        try {
+            host.executeCommand("getNavigationView", Collections.<String, Object>emptyMap(), (ok, data, error) -> {
+                synchronized (this) {
+                    if (!ok || viewHeard || host == null || !(data instanceof Map)) return;
+                    navigated((Map<?, ?>) data);
+                    tick();
+                }
+            });
+        } catch (UnsupportedOperationException | IllegalArgumentException olderHost) {}
+    }
+
+    private void navigated(Map<?, ?> state) {
+        // A camera view wants the whole screen: the bar steps aside until it closes.
+        cameraView = "camera".equals(state.get("view"));
+        // The bar's layer draws over a native dashboard's popups. An app before 2026.12.8 leaves this out.
+        dialog = state.get("dialog") != null;
+        // An app before 2026.12.41 leaves this out: the bar stays at the edge chosen.
+        nativeDashboard = "native".equals(state.get("type"));
+    }
+
+    /** The edge the bar is drawn at. The room it reserves stays at the edge chosen, so the page under a native dashboard doesn't jump. */
+    private boolean atBottom() { return options.bottom || nativeDashboard; }
 
     private static int shown(Map<?, ?> state) {
         Object shown = state.get("shown");
@@ -231,10 +262,8 @@ public final class CommuteBarPlugin implements KioskPlugin {
                 if (options.sensing && Boolean.TRUE.equals(payload.get("present"))) seen(now);
                 break;
             case "ks.navigation.view":
-                // A camera view wants the whole screen: the bar steps aside until it closes.
-                cameraView = "camera".equals(payload.get("view"));
-                // The bar's layer draws over a native dashboard's popups. An app before 2026.12.8 leaves this out.
-                dialog = payload.get("dialog") != null;
+                viewHeard = true;
+                navigated(payload);
                 break;
             case "ks.dashboard.cards":
                 cardsHeard = true;
@@ -309,7 +338,7 @@ public final class CommuteBarPlugin implements KioskPlugin {
         }
         String[] verdict = Outputs.tile(commutes, known, !all.lines.isEmpty());
         try {
-            outputs.publish(host, commutes, known, verdict[0], verdict[1]);
+            outputs.publish(host, commutes, known, verdict[0], verdict[1], now);
         } catch (RuntimeException refused) {
             host.log("Readings: " + refused.getMessage());
         }
@@ -321,7 +350,7 @@ public final class CommuteBarPlugin implements KioskPlugin {
         }
         // Over a camera view or a popup the bar is hidden but its insets stay: the dashboard under it doesn't move.
         boolean drawn = frame.mode != Frame.Mode.HIDDEN && !cameraView && !dialog;
-        String spec = !drawn ? "hidden" : frame.mode + "/" + frame.depth + "/" + options.bottom + "/" + options.overScreensaver;
+        String spec = !drawn ? "hidden" : frame.mode + "/" + frame.depth + "/" + atBottom() + "/" + options.overScreensaver;
         try {
             if (!spec.equals(shownSpec)) {
                 if (!drawn) host.hideOverlay(BAR);
@@ -349,10 +378,10 @@ public final class CommuteBarPlugin implements KioskPlugin {
     OverlaySpec spec(Frame frame) {
         OverlaySpec spec;
         if (frame.mode == Frame.Mode.COLLAPSED) {
-            spec = OverlaySpec.at(options.bottom ? OverlaySpec.BOTTOM_RIGHT : OverlaySpec.TOP_RIGHT)
+            spec = OverlaySpec.at(atBottom() ? OverlaySpec.BOTTOM_RIGHT : OverlaySpec.TOP_RIGHT)
                 .size(OverlaySpec.WRAP, TAB_DP).inset(TAB_INSET);
         } else {
-            spec = OverlaySpec.at(options.bottom ? OverlaySpec.BOTTOM : OverlaySpec.TOP).size(OverlaySpec.FILL, frame.depth);
+            spec = OverlaySpec.at(atBottom() ? OverlaySpec.BOTTOM : OverlaySpec.TOP).size(OverlaySpec.FILL, frame.depth);
         }
         spec.closeOnBack(false).onTop(options.overScreensaver);
         if (!options.overScreensaver) {
@@ -362,6 +391,14 @@ public final class CommuteBarPlugin implements KioskPlugin {
             try { spec.layer(OverlaySpec.LAYER_VIEWS); } catch (NoSuchMethodError olderHost) {}
         }
         return spec;
+    }
+
+    /**
+     * A tap on the bar's line for a commute, or on its tab. Outside Kiosk Satellite's guards: a
+     * session that ended between the tap and the call must not end the app.
+     */
+    void clicked(Commute commute, boolean tab) {
+        guarded(() -> { if (tab) tabTapped(); else tapped(commute); });
     }
 
     /** A tap on a line runs the action the user chose for that commute, if any. */
@@ -395,6 +432,11 @@ public final class CommuteBarPlugin implements KioskPlugin {
         cards = null;
         cardsShown = 0;
         cardsHeard = false;
+        // What is on screen is asked anew too.
+        cameraView = false;
+        dialog = false;
+        nativeDashboard = false;
+        viewHeard = false;
         host = null;
     }
 

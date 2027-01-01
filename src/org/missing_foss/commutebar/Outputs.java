@@ -20,10 +20,18 @@ import me.jxl.kiosk.plugins.PluginHost;
  */
 final class Outputs {
     static final String LEAVE_NOW = "leave_now", TRIGGER = "leaveNow", TILE = "commute_bar";
+    /**
+     * How long leave_now must have been off for the trigger to fire again. The data can change its mind
+     * for a moment, and nobody should be told twice to leave for the same train. The next departure's
+     * minute to leave comes later than this.
+     */
+    static final long SETTLED_MS = 30_000L;
 
     /** What each text sensor last said, name and value: a rename reaches Home Assistant even when the value doesn't change. */
     private final Map<String, String> texts = new HashMap<>();
     private Boolean leaving;
+    /** When leave_now last turned off, or null when it hasn't been on yet. */
+    private Long offSince;
     private String tile;
     private boolean entities = true, tiles = true, triggers = true;
 
@@ -46,7 +54,7 @@ final class Outputs {
      * condition met), whether or not the bar is drawn. Commutes not open read
      * as empty, and leave_now is on while any open line says "leave now".
      */
-    void publish(PluginHost host, List<Commute> commutes, List<Line> open, String tileLevel, String tileText) {
+    void publish(PluginHost host, List<Commute> commutes, List<Line> open, String tileLevel, String tileText, long at) {
         Map<Integer, Line> byIndex = new HashMap<>();
         boolean now = false;
         for (Line l : open) {
@@ -80,9 +88,10 @@ final class Outputs {
         }
         // The trigger fires as the sensor turns on, not while it stays on, and not when the plugin
         // starts in a "leave now" minute: a restart isn't a reason to tell anyone to leave.
-        if (now && Boolean.FALSE.equals(leaving) && triggers) {
+        if (now && Boolean.FALSE.equals(leaving) && triggers && settled(at)) {
             try { host.fireTrigger(TRIGGER); } catch (UnsupportedOperationException olderHost) { triggers = false; }
         }
+        if (!now && Boolean.TRUE.equals(leaving)) offSince = at;
         leaving = now;
         String verdict = tileLevel + "|" + tileText;
         if (tiles && !verdict.equals(tile)) {
@@ -95,6 +104,11 @@ final class Outputs {
                 // Left as it was; the next redraw tries again.
             }
         }
+    }
+
+    /** Whether leave_now has been off long enough to fire again. A clock set back doesn't hold the trigger up. */
+    private boolean settled(long at) {
+        return offSince == null || at < offSince || at - offSince >= SETTLED_MS;
     }
 
     /**

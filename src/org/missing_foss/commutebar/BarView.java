@@ -146,10 +146,7 @@ final class BarView implements OverlayFactory {
         boolean arrival = !tab && !line.arrival.isEmpty() && Frame.arrivalFits(widthDp, words);
         set(row, ARRIVAL, arrival ? line.arrival : "", 14, 400, "onSurfaceVariant", 12, 0);
         set(row, THEN, tab || !Frame.thenFits(widthDp, arrival, words) ? "" : line.then, 14, 400, "onSurfaceVariant", 12, 0);
-        row.setOnClickListener(v -> {
-            // Outside KS's guards: a session that ended between the tap and the call must not end the app.
-            plugin.guarded(() -> { if (tab) plugin.tabTapped(); else plugin.tapped(line.commute); });
-        });
+        row.setOnClickListener(v -> plugin.clicked(line.commute, tab));
     }
 
     private void set(LinearLayout row, int index, String text, float sp, int weight, String role, int marginDp, int minWidthDp) {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "commute-bar",
   "name": "Commute Bar",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "apiVersion": 1,
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.8",
@@ -316,7 +316,7 @@
         "Bottom"
       ],
       "group": "Bar",
-      "description": "Bottom keeps the bar clear of another plugin's bar at the top."
+      "description": "Bottom keeps the bar clear of another plugin's bar at the top. On a native dashboard, Top moves to the bottom too, so its title and close button stay free."
     },
     {
       "key": "barForm",

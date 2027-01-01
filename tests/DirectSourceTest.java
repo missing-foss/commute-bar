@@ -279,6 +279,7 @@ public final class DirectSourceTest {
         lines(LogicTest.at(2, 7, 0));
         arrivals(LogicTest.at(2, 7, 0));
         limit();
+        timeLimit();
         errors(LogicTest.at(2, 7, 0));
         Unexpected.none();
         System.out.println("DirectSourceTest: ok");
@@ -770,7 +771,7 @@ public final class DirectSourceTest {
         public void connect() {}
     }
 
-    private static Canned canned;
+    private static java.net.HttpURLConnection canned;
 
     /** The real request reads up to the limit and gives up past it, whatever the code, without reading the rest. */
     static void limit() throws Exception {
@@ -782,13 +783,61 @@ public final class DirectSourceTest {
         canned = new Canned(200, most);
         assert DirectSource.fetch("canned://api/", null).body.length() == most : "up to the limit";
         for (int code : new int[] {200, 500}) for (long length : new long[] {most + 1L, Long.MAX_VALUE}) {
-            canned = new Canned(code, length);
+            Canned answer = new Canned(code, length);
+            canned = answer;
             String refused = null;
             try { DirectSource.fetch("canned://api/", null); } catch (IOException tooLong) { refused = tooLong.getMessage(); }
             assert refused != null && refused.contains("over " + most) : code + ", " + length + ": " + refused;
-            assert canned.read <= most + 8192L : "the rest stays unread: " + canned.read;
-            assert canned.disconnected;
+            assert answer.read <= most + 8192L : "the rest stays unread: " + answer.read;
+            assert answer.disconnected;
         }
+    }
+
+    /** A connection that never ends: byte after byte without a pause too long, or no headers until it's disconnected. */
+    static final class Endless extends java.net.HttpURLConnection {
+        final boolean headers;
+        final java.util.concurrent.CountDownLatch cut = new java.util.concurrent.CountDownLatch(1);
+        Endless(boolean headers) { super(null); this.headers = headers; }
+        public int getResponseCode() throws IOException {
+            if (headers) return 200;
+            try { assert cut.await(20, java.util.concurrent.TimeUnit.SECONDS) : "never disconnected"; }
+            catch (InterruptedException e) { throw new IOException(e); }
+            throw new java.net.SocketException("Socket closed");
+        }
+        public java.io.InputStream getInputStream() {
+            long started = System.nanoTime();
+            return new java.io.InputStream() {
+                public int read() throws IOException {
+                    try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); }
+                    assert System.nanoTime() - started < 20_000_000_000L : "never cut off";
+                    return 'x';
+                }
+                public int read(byte[] into, int from, int most) throws IOException { into[from] = (byte) read(); return 1; }
+            };
+        }
+        public void disconnect() { cut.countDown(); }
+        public boolean usingProxy() { return false; }
+        public void connect() {}
+    }
+
+    /** A request ends at its time limit, in the headers or in the body, and leaves no thread waiting once it's done. */
+    static void timeLimit() throws Exception {
+        assert DirectSource.LIMIT_MS > 2 * DirectSource.TIMEOUT_MS && DirectSource.LIMIT_MS < DirectSource.SOON_MS : "room for a slow answer, over before the next ask";
+        for (boolean headers : new boolean[] {true, false}) {
+            canned = new Endless(headers);
+            String refused = null;
+            try { DirectSource.fetch("canned://api/", null, 1_000); } catch (IOException late) { refused = late.getMessage(); }
+            assert "no whole answer in 1 s".equals(refused) : headers + ": " + refused;
+        }
+        canned = new Canned(200, 10);
+        assert DirectSource.fetch("canned://api/", null).body.length() == 10;
+        boolean waiting = true;
+        for (int i = 0; i < 50 && waiting; i++) {
+            waiting = false;
+            for (Thread t : Thread.getAllStackTraces().keySet()) waiting |= t.getName().equals("commute-bar-http-limit");
+            if (waiting) Thread.sleep(100);
+        }
+        assert !waiting : "the limit's thread ends with its request";
     }
 
     /**

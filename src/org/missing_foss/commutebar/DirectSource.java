@@ -33,7 +33,7 @@ import me.jxl.kiosk.plugins.PluginHost;
  * 60 s while leaving is at most 20 minutes away, else every 3 minutes. Each ask
  * is one /connections request for four departures from the time the walk
  * reaches the stop, trimmed with fields[]. When /connections fails (an HTTP
- * error, or no answer in 10 s), it waits 2, 4, then 8 minutes before trying it
+ * error, no answer in 10 s, or no whole one in 30 s), it waits 2, 4, then 8 minutes before trying it
  * again, and asks the departure board at the from stop in between, keeping the
  * departures that pass the to stop: direct trains only, but live. An answer
  * older than 3 minutes is stale.
@@ -49,6 +49,8 @@ final class DirectSource {
     static final long STALE_MS = 180_000L;
     static final long[] BACKOFF_MS = {120_000L, 240_000L, 480_000L};
     static final int TIMEOUT_MS = 10_000;
+    /** A whole request, from connecting to the answer's last byte. On the three networks the slowest measured took under a second. */
+    static final int LIMIT_MS = 30_000;
     /** The longest answer read, unpacked. The longest one asked for, iRail's station list, is about 120 KB. */
     static final int MAX_ANSWER_BYTES = 2 * 1024 * 1024;
     /** Journeys kept for a commute, and asked for with a Lines filter, which leaves few of them: the API's most. */
@@ -501,12 +503,27 @@ final class DirectSource {
         return h;
     }
 
-    /** The real request: a GET, or a POST of json, with 10 s to connect and 10 s to answer. An answer over the limit is an IOException. */
-    static Answer fetch(String url, String json) throws IOException {
+    /**
+     * The real request: a GET, or a POST of json, with 10 s to connect, 10 s for each wait
+     * and 30 s in all. An answer over a limit, in size or in time, is an IOException.
+     */
+    static Answer fetch(String url, String json) throws IOException { return fetch(url, json, LIMIT_MS); }
+
+    static Answer fetch(String url, String json, long limitMs) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(TIMEOUT_MS);
         c.setReadTimeout(TIMEOUT_MS);
         for (Map.Entry<String, String> h : headers(url).entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
+        // The read timeout starts again with each byte, so an answer that trickles in needs a limit of
+        // its own. Disconnecting from another thread ends a wait for the headers too.
+        java.util.concurrent.atomic.AtomicBoolean late = new java.util.concurrent.atomic.AtomicBoolean();
+        Thread limit = new Thread(() -> Guard.run(() -> {
+            try { Thread.sleep(limitMs); } catch (InterruptedException done) { return; }
+            late.set(true);
+            c.disconnect();
+        }, failure -> {}), "commute-bar-http-limit");
+        limit.setDaemon(true);
+        limit.start();
         try {
             if (json != null) {
                 byte[] bytes = json.getBytes("UTF-8");
@@ -524,13 +541,18 @@ final class DirectSource {
             if (in != null) {
                 byte[] buffer = new byte[8192];
                 for (int n; (n = in.read(buffer)) > 0; ) {
+                    if (late.get()) throw new IOException("cut off");
                     if (out.size() + n > MAX_ANSWER_BYTES) throw new IOException("the answer is over " + MAX_ANSWER_BYTES + " bytes");
                     out.write(buffer, 0, n);
                 }
                 in.close();
             }
             return new Answer(code, out.toString("UTF-8"));
+        } catch (IOException | RuntimeException failure) {
+            if (late.get()) throw new IOException("no whole answer in " + limitMs / 1000 + " s", failure);
+            throw failure;
         } finally {
+            limit.interrupt();
             c.disconnect();
         }
     }

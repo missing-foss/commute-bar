@@ -280,7 +280,7 @@ public final class CardTest {
         http.answers.put("connections", DirectSourceTest.connections(at + 12 * MIN, at + 27 * MIN));
         final List<PluginHost.CommandCallback> waiting = new ArrayList<>();
         CommuteBarTest.Host slow = new CommuteBarTest.Host() {
-            @Override public void executeCommand(String command, Map<String, Object> arguments, CommandCallback callback) { waiting.add(callback); }
+            @Override public void executeCommand(String command, Map<String, Object> arguments, CommandCallback callback) { if (command.equals("getCardState")) waiting.add(callback); }
         };
         Map<String, Object> settings = CommuteBarTest.settings("barForm", "Off");
         settings.put("commutes", Arrays.asList(swiss()));
